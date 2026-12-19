@@ -1,0 +1,412 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+
+enum UserRole {
+  ICSMIS_USER
+  TRACKING_OFFICER
+  PROJECT_MANAGER
+  CUSTOMER_TEAM
+  COMMISSIONER
+  SYSTEM_ADMIN
+}
+
+enum IssueStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  RETURNED
+  FORWARDED_TO_MANAGER
+  APPROVED
+  REJECTED
+  ASSIGNED
+  UNDER_DEVELOPMENT
+  UNDER_VERIFICATION
+  RETURNED_FOR_CORRECTION
+  COMPLETED
+  CLOSED
+}
+
+enum DevelopmentStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum IssueTypeEnum {
+  BUG
+  ENHANCEMENT
+  NEW_FEATURE
+  CONFIGURATION
+  PERFORMANCE
+  ACCESS
+}
+
+enum IssuePriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+  CLARIFICATION_REQUESTED
+}
+
+enum VerificationResult {
+  PASSED
+  FAILED
+  NEEDS_CORRECTION
+}
+
+// Models
+
+model Institution {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  code        String   @unique
+  description String?
+  address     String?
+  phone       String?
+  email       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  departments Department[]
+  users       User[]
+  issues      Issue[]
+
+  @@map("institutions")
+}
+
+model Department {
+  id            String      @id @default(uuid())
+  name          String
+  code          String
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  users  User[]
+  issues Issue[]
+
+  @@unique([institutionId, code])
+  @@map("departments")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users           User[]
+  permissions     Permission[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  resource    String
+  action      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  roles           Role[]
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id            String      @id @default(uuid())
+  email         String      @unique
+  password      String
+  firstName     String
+  lastName      String
+  phone         String?
+  institutionId String?
+  institution   Institution? @relation(fields: [institutionId], references: [id])
+  departmentId  String?
+  department    Department? @relation(fields: [departmentId], references: [id])
+  roleId        String
+  role          Role        @relation(fields: [roleId], references: [id])
+  isActive      Boolean     @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  submittedIssues     Issue[]              @relation("SubmittedBy")
+  reviewedIssues      Issue[]              @relation("ReviewedBy")
+  approvedIssues      Issue[]              @relation("ApprovedBy")
+  assignedIssues      Issue[]              @relation("AssignedTo")
+  progressUpdates     IssueProgress[]
+  comments            IssueComment[]
+  verifications       IssueVerification[]
+  approvals           IssueApproval[]
+  notifications       Notification[]
+  activityLogs        IssueActivityLog[]
+  statusHistory       IssueStatusHistory[]
+
+  @@map("users")
+}
+
+model IcsMisModule {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  code        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  issues Issue[]
+
+  @@map("icsmis_modules")
+}
+
+model IssueType {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  issues Issue[]
+
+  @@map("issue_types")
+}
+
+model Issue {
+  id                    String         @id @default(uuid())
+  trackingNumber        String         @unique
+  title                 String
+  description           String
+  expectedResult        String
+  actualResult          String
+  priority              IssuePriority
+  status                IssueStatus    @default(SUBMITTED)
+  developmentStatus     DevelopmentStatus @default(NOT_STARTED)
+  progressPercentage    Int            @default(0)
+  institutionId         String
+  institution           Institution    @relation(fields: [institutionId], references: [id])
+  departmentId          String
+  department            Department     @relation(fields: [departmentId], references: [id])
+  moduleId              String
+  module                IcsMisModule   @relation(fields: [moduleId], references: [id])
+  issueTypeId           String
+  issueType             IssueType      @relation(fields: [issueTypeId], references: [id])
+  submittedById         String
+  submittedBy           User           @relation("SubmittedBy", fields: [submittedById], references: [id])
+  reviewedById          String?
+  reviewedBy            User?          @relation("ReviewedBy", fields: [reviewedById], references: [id])
+  approvedById          String?
+  approvedBy            User?          @relation("ApprovedBy", fields: [approvedById], references: [id])
+  assignedToId          String?
+  assignedTo            User?          @relation("AssignedTo", fields: [assignedToId], references: [id])
+  contactName           String
+  contactEmail          String
+  contactPhone          String?
+  expectedCompletionDate DateTime?
+  actualCompletionDate  DateTime?
+  isOverdue             Boolean        @default(false)
+  duplicateOfId         String?
+  duplicateOf           Issue?         @relation("DuplicateIssues", fields: [duplicateOfId], references: [id])
+  duplicates            Issue[]        @relation("DuplicateIssues")
+  isReopened            Boolean        @default(false)
+  reopenReason          String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  attachments    IssueAttachment[]
+  approvals      IssueApproval[]
+  progress       IssueProgress[]
+  comments       IssueComment[]
+  verifications  IssueVerification[]
+  statusHistory  IssueStatusHistory[]
+  activityLogs   IssueActivityLog[]
+  notifications  Notification[]
+
+  @@index([trackingNumber])
+  @@index([status])
+  @@index([developmentStatus])
+  @@index([priority])
+  @@index([institutionId])
+  @@index([moduleId])
+  @@index([submittedById])
+  @@index([createdAt])
+  @@map("issues")
+}
+
+model IssueAttachment {
+  id          String   @id @default(uuid())
+  issueId     String
+  issue       Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  fileName    String
+  filePath    String
+  fileSize    Int
+  mimeType    String
+  uploadedById String
+  createdAt   DateTime @default(now())
+
+  @@map("issue_attachments")
+}
+
+model IssueApproval {
+  id          String           @id @default(uuid())
+  issueId     String
+  issue       Issue            @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User             @relation(fields: [userId], references: [id])
+  decision    ApprovalDecision
+  remarks     String?
+  createdAt   DateTime         @default(now())
+
+  @@map("issue_approvals")
+}
+
+model IssueProgress {
+  id                    String           @id @default(uuid())
+  issueId               String
+  issue                 Issue            @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  userId                String
+  user                  User             @relation(fields: [userId], references: [id])
+  developmentStatus     DevelopmentStatus
+  progressPercentage    Int
+  workCompleted         String?
+  remainingTasks        String?
+  challenges            String?
+  delayReason           String?
+  expectedCompletionDate DateTime?
+  developmentStartDate  DateTime?
+  actualCompletionDate  DateTime?
+  testingResults        String?
+  implementationEvidence String?
+  remarks               String?
+  createdAt             DateTime         @default(now())
+
+  @@map("issue_progress")
+}
+
+model IssueComment {
+  id        String   @id @default(uuid())
+  issueId   String
+  issue     Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  content   String
+  isInternal Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("issue_comments")
+}
+
+model IssueVerification {
+  id              String              @id @default(uuid())
+  issueId         String
+  issue           Issue               @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  verifiedById    String
+  verifiedBy      User                @relation(fields: [verifiedById], references: [id])
+  result          VerificationResult
+  comments        String?
+  testingEvidence String?
+  createdAt       DateTime            @default(now())
+
+  @@map("issue_verifications")
+}
+
+model IssueStatusHistory {
+  id          String      @id @default(uuid())
+  issueId     String
+  issue       Issue       @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  fromStatus  IssueStatus?
+  toStatus    IssueStatus
+  changedById String
+  changedBy   User        @relation(fields: [changedById], references: [id])
+  reason      String?
+  createdAt   DateTime    @default(now())
+
+  @@map("issue_status_history")
+}
+
+model IssueActivityLog {
+  id          String   @id @default(uuid())
+  issueId     String?
+  issue       Issue?   @relation(fields: [issueId], references: [id], onDelete: SetNull)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  action      String
+  entityType  String
+  entityId    String?
+  oldValues   Json?
+  newValues   Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  @@index([issueId])
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("issue_activity_logs")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String
+  issueId   String?
+  issue     Issue?   @relation(fields: [issueId], references: [id], onDelete: SetNull)
+  isRead    Boolean  @default(false)
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+  @@map("notifications")
+}
+
+model Report {
+  id          String   @id @default(uuid())
+  name        String
+  type        String
+  parameters  Json?
+  filePath    String?
+  generatedById String
+  generatedAt DateTime @default(now())
+  expiresAt   DateTime?
+
+  @@map("reports")
+}

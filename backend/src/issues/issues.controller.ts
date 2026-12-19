@@ -1,0 +1,93 @@
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Request } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { IssuesService } from './issues.service';
+import { CreateIssueDto } from './dto/create-issue.dto';
+import { UpdateIssueDto } from './dto/update-issue.dto';
+import { IssueQueryDto } from './dto/issue-query.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { IssueStatus } from '@prisma/client';
+
+@ApiTags('Issues')
+@ApiBearerAuth()
+@Controller('issues')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class IssuesController {
+  constructor(private readonly issuesService: IssuesService) {}
+
+  @Post()
+  @Roles('ICSMIS_USER')
+  @ApiOperation({ summary: 'Create a new issue' })
+  @ApiResponse({ status: 201, description: 'Issue created successfully' })
+  create(@Body() createIssueDto: CreateIssueDto, @Request() req) {
+    return this.issuesService.create(createIssueDto, req.user.id);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all issues with filters' })
+  @ApiResponse({ status: 200, description: 'Issues retrieved successfully' })
+  findAll(@Query() query: IssueQueryDto, @Request() req) {
+    return this.issuesService.findAll(query, req.user.id, req.user.role);
+  }
+
+  @Get('dashboard/stats')
+  @ApiOperation({ summary: 'Get dashboard statistics' })
+  @ApiResponse({ status: 200, description: 'Dashboard stats retrieved' })
+  getDashboardStats(@Request() req) {
+    return this.issuesService.getDashboardStats(req.user.id, req.user.role);
+  }
+
+  @Get('dashboard/commissioner')
+  @Roles('COMMISSIONER', 'PROJECT_MANAGER')
+  @ApiOperation({ summary: 'Get Commissioner dashboard statistics' })
+  @ApiResponse({ status: 200, description: 'Commissioner dashboard stats retrieved' })
+  getCommissionerDashboard() {
+    return this.issuesService.getCommissionerDashboard();
+  }
+
+  @Get('overdue')
+  @Roles('TRACKING_OFFICER', 'PROJECT_MANAGER', 'COMMISSIONER')
+  @ApiOperation({ summary: 'Get overdue issues' })
+  @ApiResponse({ status: 200, description: 'Overdue issues retrieved' })
+  findOverdue(@Request() req) {
+    return this.issuesService.findOverdue(req.user.id, req.user.role);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get issue by ID' })
+  @ApiResponse({ status: 200, description: 'Issue retrieved successfully' })
+  findOne(@Param('id') id: string, @Request() req) {
+    return this.issuesService.findOne(id, req.user.id, req.user.role);
+  }
+
+  @Patch(':id')
+  @Roles('TRACKING_OFFICER', 'PROJECT_MANAGER', 'CUSTOMER_TEAM')
+  @ApiOperation({ summary: 'Update issue' })
+  @ApiResponse({ status: 200, description: 'Issue updated successfully' })
+  update(@Param('id') id: string, @Body() updateIssueDto: UpdateIssueDto, @Request() req) {
+    return this.issuesService.update(id, updateIssueDto, req.user.id);
+  }
+
+  @Delete(':id')
+  @Roles('SYSTEM_ADMIN')
+  @ApiOperation({ summary: 'Delete issue' })
+  @ApiResponse({ status: 200, description: 'Issue deleted successfully' })
+  remove(@Param('id') id: string, @Request() req) {
+    return this.issuesService.remove(id, req.user.id);
+  }
+
+  @Get('institution/:institutionId')
+  @ApiOperation({ summary: 'Get issues by institution' })
+  @ApiResponse({ status: 200, description: 'Issues retrieved successfully' })
+  findByInstitution(@Param('institutionId') institutionId: string, @Request() req) {
+    return this.issuesService.findByInstitution(institutionId, req.user.id, req.user.role);
+  }
+
+  @Get('status/:status')
+  @ApiOperation({ summary: 'Get issues by status' })
+  @ApiResponse({ status: 200, description: 'Issues retrieved successfully' })
+  findByStatus(@Param('status') status: IssueStatus, @Request() req) {
+    return this.issuesService.findByStatus(status, req.user.id, req.user.role);
+  }
+}

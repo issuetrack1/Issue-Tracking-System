@@ -1,0 +1,365 @@
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateIssueDto } from './dto/create-issue.dto';
+import { UpdateIssueDto } from './dto/update-issue.dto';
+import { IssueQueryDto } from './dto/issue-query.dto';
+import { IssueStatus, DevelopmentStatus, IssuePriority } from '@prisma/client';
+import { v4 as uuidv4 } from 'uuid';
+
+@Injectable()
+export class IssuesService {
+  constructor(private prisma: PrismaService) {}
+
+  async create(createIssueDto: CreateIssueDto, userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { institution: true, department: true, role: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const trackingNumber = await this.generateTrackingNumber();
+
+    const issue = await this.prisma.issue.create({
+      data: {
+        ...createIssueDto,
+        trackingNumber,
+        submittedById: userId,
+        institutionId: user.institutionId,
+        departmentId: user.departmentId,
+        status: IssueStatus.SUBMITTED,
+        developmentStatus: DevelopmentStatus.NOT_STARTED,
+      },
+      include: {
+        institution: true,
+        department: true,
+        module: true,
+        issueType: true,
+        submittedBy: true,
+      },
+    });
+
+    await this.createStatusHistory(issue.id, null, IssueStatus.SUBMITTED, userId, 'Issue submitted');
+    await this.createActivityLog(issue.id, userId, 'ISSUE_CREATED', 'Issue', issue.id, null, issue);
+
+    return issue;
+  }
+
+  async findAll(query: IssueQueryDto, userId?: string, userRole?: string) {
+    const where: any = {};
+
+    if (query.status) where.status = query.status;
+    if (query.developmentStatus) where.developmentStatus = query.developmentStatus;
+    if (query.priority) where.priority = query.priority;
+    if (query.institutionId) where.institutionId = query.institutionId;
+    if (query.moduleId) where.moduleId = query.moduleId;
+    if (query.issueTypeId) where.issueTypeId = query.issueTypeId;
+    if (query.submittedById) where.submittedById = query.submittedById;
+    if (query.assignedToId) where.assignedToId = query.assignedToId;
+    if (query.reviewedById) where.reviewedById = query.reviewedById;
+    if (query.approvedById) where.approvedById = query.approvedById;
+    if (query.isOverdue !== undefined) where.isOverdue = query.isOverdue;
+    if (query.isReopened !== undefined) where.isReopened = query.isReopened;
+
+    if (query.search) {
+      where.OR = [
+        { title: { contains: query.search, mode: 'insensitive' } },
+        { description: { contains: query.search, mode: 'insensitive' } },
+        { trackingNumber: { contains: query.search, mode: 'insensitive' } },
+      ];
+    }
+
+    if (query.dateFrom || query.dateTo) {
+      where.createdAt = {};
+      if (query.dateFrom) where.createdAt.gte = new Date(query.dateFrom);
+      if (query.dateTo) where.createdAt.lte = new Date(query.dateTo);
+    }
+
+    if (userRole === 'ICSMIS_USER' && userId) {
+      const user = await this.prisma.user.findUnique({ where: { id: userId } });
+      if (user?.institutionId) {
+        where.institutionId = user.institutionId;
+      }
+    }
+
+    if (userRole === 'CUSTOMER_TEAM' && userId) {
+      where.assignedToId = userId;
+    }
+
+    const page = query.page || 1;
+    const limit = query.limit || 10;
+    const skip = (page - 1) * limit;
+
+    const [issues, total] = await Promise.all([
+      this.prisma.issue.findMany({
+        where,
+        include: {
+          institution: true,
+          department: true,
+          module: true,
+          issueType: true,
+          submittedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+          reviewedBy: { select: { id: true, firstName: true, lastName: true } },
+          approvedBy: { select: { id: true, firstName: true, lastName: true } },
+          assignedTo: { select: { id: true, firstName: true, lastName: true } },
+          _count: { select: { attachments: true, comments: true, progress: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.issue.count({ where }),
+    ]);
+
+    return {
+      data: issues,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async findOne(id: string, userId?: string, userRole?: string) {
+    const issue = await this.prisma.issue.findUnique({
+      where: { id },
+      include: {
+        institution: true,
+        department: true,
+        module: true,
+        issueType: true,
+        submittedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        reviewedBy: { select: { id: true, firstName: true, lastName: true } },
+        approvedBy: { select: { id: true, firstName: true, lastName: true } },
+        assignedTo: { select: { id: true, firstName: true, lastName: true } },
+        attachments: true,
+        approvals: { include: { user: { select: { id: true, firstName: true, lastName: true } } } },
+        progress: { include: { user: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: 'desc' } },
+        comments: { include: { user: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: 'desc' } },
+        verifications: { include: { verifiedBy: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: 'desc' } },
+        statusHistory: { include: { changedBy: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: 'desc' } },
+        duplicateOf: { select: { id: true, trackingNumber: true, title: true } },
+        duplicates: { select: { id: true, trackingNumber: true, title: true } },
+      },
+    });
+
+    if (!issue) {
+      throw new NotFoundException(`Issue with ID ${id} not found`);
+    }
+
+    if (userRole === 'ICSMIS_USER' && userId) {
+      const user = await this.prisma.user.findUnique({ where: { id: userId } });
+      if (user?.institutionId && issue.institutionId !== user.institutionId) {
+        throw new ForbiddenException('Access denied');
+      }
+    }
+
+    if (userRole === 'CUSTOMER_TEAM' && userId && issue.assignedToId !== userId) {
+      throw new ForbiddenException('Access denied');
+    }
+
+    return issue;
+  }
+
+  async update(id: string, updateIssueDto: UpdateIssueDto, userId: string) {
+    const issue = await this.findOne(id);
+
+    const updatedIssue = await this.prisma.issue.update({
+      where: { id },
+      data: updateIssueDto,
+      include: {
+        institution: true,
+        department: true,
+        module: true,
+        issueType: true,
+        submittedBy: true,
+      },
+    });
+
+    await this.createActivityLog(id, userId, 'ISSUE_UPDATED', 'Issue', id, issue, updatedIssue);
+
+    return updatedIssue;
+  }
+
+  async remove(id: string, userId: string) {
+    const issue = await this.findOne(id);
+    await this.createActivityLog(id, userId, 'ISSUE_DELETED', 'Issue', id, issue, null);
+    return this.prisma.issue.delete({ where: { id } });
+  }
+
+  async findByInstitution(institutionId: string, userId?: string, userRole?: string) {
+    return this.findAll({ institutionId } as IssueQueryDto, userId, userRole);
+  }
+
+  async findByStatus(status: IssueStatus, userId?: string, userRole?: string) {
+    return this.findAll({ status } as IssueQueryDto, userId, userRole);
+  }
+
+  async findOverdue(userId?: string, userRole?: string) {
+    return this.findAll({ isOverdue: true } as IssueQueryDto, userId, userRole);
+  }
+
+  async getDashboardStats(userId: string, userRole: string) {
+    const where: any = {};
+
+    if (userRole === 'ICSMIS_USER') {
+      const user = await this.prisma.user.findUnique({ where: { id: userId } });
+      if (user?.institutionId) {
+        where.institutionId = user.institutionId;
+      }
+    } else if (userRole === 'CUSTOMER_TEAM') {
+      where.assignedToId = userId;
+    }
+
+    const [
+      total,
+      submitted,
+      underReview,
+      approved,
+      rejected,
+      assigned,
+      underDevelopment,
+      underVerification,
+      completed,
+      closed,
+      overdue,
+    ] = await Promise.all([
+      this.prisma.issue.count({ where }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.SUBMITTED } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.UNDER_REVIEW } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.APPROVED } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.REJECTED } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.ASSIGNED } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.UNDER_DEVELOPMENT } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.UNDER_VERIFICATION } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.COMPLETED } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.CLOSED } }),
+      this.prisma.issue.count({ where: { ...where, isOverdue: true } }),
+    ]);
+
+    return {
+      total,
+      submitted,
+      underReview,
+      approved,
+      rejected,
+      assigned,
+      underDevelopment,
+      underVerification,
+      completed,
+      closed,
+      overdue,
+    };
+  }
+
+  async getCommissionerDashboard() {
+    const [
+      totalIssues,
+      solvedIssues,
+      unsolvedIssues,
+      inProgressIssues,
+      pendingApproval,
+      rejectedIssues,
+      overdueIssues,
+      byInstitution,
+      byModule,
+      byPriority,
+      byDevelopmentStatus,
+    ] = await Promise.all([
+      this.prisma.issue.count(),
+      this.prisma.issue.count({ where: { status: { in: [IssueStatus.COMPLETED, IssueStatus.CLOSED] } } }),
+      this.prisma.issue.count({ where: { status: { notIn: [IssueStatus.COMPLETED, IssueStatus.CLOSED, IssueStatus.REJECTED] } } }),
+      this.prisma.issue.count({ where: { status: IssueStatus.UNDER_DEVELOPMENT } }),
+      this.prisma.issue.count({ where: { status: { in: [IssueStatus.SUBMITTED, IssueStatus.UNDER_REVIEW, IssueStatus.FORWARDED_TO_MANAGER] } } }),
+      this.prisma.issue.count({ where: { status: IssueStatus.REJECTED } }),
+      this.prisma.issue.count({ where: { isOverdue: true } }),
+      this.prisma.issue.groupBy({
+        by: ['institutionId'],
+        _count: { id: true },
+      }),
+      this.prisma.issue.groupBy({
+        by: ['moduleId'],
+        _count: { id: true },
+      }),
+      this.prisma.issue.groupBy({
+        by: ['priority'],
+        _count: { id: true },
+      }),
+      this.prisma.issue.groupBy({
+        by: ['developmentStatus'],
+        _count: { id: true },
+      }),
+    ]);
+
+    return {
+      totalIssues,
+      solvedIssues,
+      unsolvedIssues,
+      inProgressIssues,
+      pendingApproval,
+      rejectedIssues,
+      overdueIssues,
+      byInstitution,
+      byModule,
+      byPriority,
+      byDevelopmentStatus,
+    };
+  }
+
+  private async generateTrackingNumber(): Promise<string> {
+    const year = new Date().getFullYear();
+    const count = await this.prisma.issue.count({
+      where: {
+        createdAt: {
+          gte: new Date(`${year}-01-01`),
+          lt: new Date(`${year + 1}-01-01`),
+        },
+      },
+    });
+    return `ICS-${year}-${String(count + 1).padStart(4, '0')}`;
+  }
+
+  private async createStatusHistory(
+    issueId: string,
+    fromStatus: IssueStatus | null,
+    toStatus: IssueStatus,
+    changedById: string,
+    reason?: string,
+  ) {
+    return this.prisma.issueStatusHistory.create({
+      data: {
+        issueId,
+        fromStatus,
+        toStatus,
+        changedById,
+        reason,
+      },
+    });
+  }
+
+  private async createActivityLog(
+    issueId: string,
+    userId: string,
+    action: string,
+    entityType: string,
+    entityId: string,
+    oldValues: any,
+    newValues: any,
+  ) {
+    return this.prisma.issueActivityLog.create({
+      data: {
+        issueId,
+        userId,
+        action,
+        entityType,
+        entityId,
+        oldValues,
+        newValues,
+      },
+    });
+  }
+}
