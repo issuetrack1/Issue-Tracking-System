@@ -38,11 +38,10 @@ RUN npm ci --only=production
 RUN npx prisma generate
 
 # Copy built application from builder
-COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/dist/src ./dist/src
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/src ./src
 
 # Create uploads directory
 RUN mkdir -p uploads
@@ -54,4 +53,4 @@ EXPOSE 3000
 ENTRYPOINT ["dumb-init", "--"]
 
 # Start the application
-CMD ["npm", "run", "start:prod"]
+CMD ["node", "dist/src/main.js"]
