@@ -42,12 +42,13 @@ COPY --from=builder /app/dist/src ./dist/src
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/prisma ./prisma
+COPY start.sh ./start.sh
 
 # Create uploads directory
 RUN mkdir -p uploads
 
-# Run migrations and seed during build
-RUN npx prisma migrate deploy && npx prisma db seed
+# Make startup script executable
+RUN chmod +x start.sh
 
 # Expose port
 EXPOSE 3000
@@ -55,5 +56,5 @@ EXPOSE 3000
 # Use dumb-init to handle signals properly
 ENTRYPOINT ["dumb-init", "--"]
 
-# Start the application
-CMD ["node", "dist/src/main.js"]
+# Start the application using startup script
+CMD ["./start.sh"]
