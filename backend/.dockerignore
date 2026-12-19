@@ -11,5 +11,4 @@ README.md
 .idea
 coverage
 .nyc_output
-prisma/migrations
 uploads
