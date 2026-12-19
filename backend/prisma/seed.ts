@@ -8,38 +8,50 @@ async function main() {
 
   // Create roles
   const roles = await Promise.all([
-    prisma.role.create({
-      data: {
+    prisma.role.upsert({
+      where: { name: 'SYSTEM_ADMIN' },
+      update: {},
+      create: {
         name: 'SYSTEM_ADMIN',
         description: 'System Administrator with full access',
       },
     }),
-    prisma.role.create({
-      data: {
+    prisma.role.upsert({
+      where: { name: 'PROJECT_MANAGER' },
+      update: {},
+      create: {
         name: 'PROJECT_MANAGER',
         description: 'Project Manager overseeing issue resolution',
       },
     }),
-    prisma.role.create({
-      data: {
+    prisma.role.upsert({
+      where: { name: 'TRACKING_OFFICER' },
+      update: {},
+      create: {
         name: 'TRACKING_OFFICER',
         description: 'Tracking Officer managing issue workflow',
       },
     }),
-    prisma.role.create({
-      data: {
+    prisma.role.upsert({
+      where: { name: 'CUSTOMER_TEAM' },
+      update: {},
+      create: {
         name: 'CUSTOMER_TEAM',
         description: 'Customer Team handling user inquiries',
       },
     }),
-    prisma.role.create({
-      data: {
+    prisma.role.upsert({
+      where: { name: 'COMMISSIONER' },
+      update: {},
+      create: {
         name: 'COMMISSIONER',
         description: 'Commissioner with oversight access',
       },
     }),
-    prisma.role.create({
-      data: {
+    prisma.role.upsert({
+      where: { name: 'ICSMIS_USER' },
+      update: {},
+      create: {
         name: 'ICSMIS_USER',
         description: 'ICSMIS User submitting and tracking issues',
       },
@@ -50,64 +62,80 @@ async function main() {
 
   // Create permissions
   const permissions = await Promise.all([
-    prisma.permission.create({
-      data: {
+    prisma.permission.upsert({
+      where: { name: 'create_issue' },
+      update: {},
+      create: {
         name: 'create_issue',
         description: 'Create new issues',
         resource: 'issue',
         action: 'create',
       },
     }),
-    prisma.permission.create({
-      data: {
+    prisma.permission.upsert({
+      where: { name: 'read_issue' },
+      update: {},
+      create: {
         name: 'read_issue',
         description: 'View issues',
         resource: 'issue',
         action: 'read',
       },
     }),
-    prisma.permission.create({
-      data: {
+    prisma.permission.upsert({
+      where: { name: 'update_issue' },
+      update: {},
+      create: {
         name: 'update_issue',
         description: 'Update issues',
         resource: 'issue',
         action: 'update',
       },
     }),
-    prisma.permission.create({
-      data: {
+    prisma.permission.upsert({
+      where: { name: 'delete_issue' },
+      update: {},
+      create: {
         name: 'delete_issue',
         description: 'Delete issues',
         resource: 'issue',
         action: 'delete',
       },
     }),
-    prisma.permission.create({
-      data: {
+    prisma.permission.upsert({
+      where: { name: 'manage_users' },
+      update: {},
+      create: {
         name: 'manage_users',
         description: 'Manage user accounts',
         resource: 'user',
         action: 'manage',
       },
     }),
-    prisma.permission.create({
-      data: {
+    prisma.permission.upsert({
+      where: { name: 'manage_institutions' },
+      update: {},
+      create: {
         name: 'manage_institutions',
         description: 'Manage institutions',
         resource: 'institution',
         action: 'manage',
       },
     }),
-    prisma.permission.create({
-      data: {
+    prisma.permission.upsert({
+      where: { name: 'generate_reports' },
+      update: {},
+      create: {
         name: 'generate_reports',
         description: 'Generate and export reports',
         resource: 'report',
         action: 'generate',
       },
     }),
-    prisma.permission.create({
-      data: {
+    prisma.permission.upsert({
+      where: { name: 'verify_issue' },
+      update: {},
+      create: {
         name: 'verify_issue',
         description: 'Verify issue solutions',
         resource: 'issue',
@@ -129,8 +157,15 @@ async function main() {
   // System Admin gets all permissions
   await Promise.all(
     permissions.map(permission =>
-      prisma.rolePermission.create({
-        data: {
+      prisma.rolePermission.upsert({
+        where: {
+          roleId_permissionId: {
+            roleId: systemAdminRole!.id,
+            permissionId: permission.id,
+          },
+        },
+        update: {},
+        create: {
           roleId: systemAdminRole!.id,
           permissionId: permission.id,
         },
@@ -144,8 +179,15 @@ async function main() {
     permissions
       .filter(p => pmPermissions.includes(p.name))
       .map(permission =>
-        prisma.rolePermission.create({
-          data: {
+        prisma.rolePermission.upsert({
+          where: {
+            roleId_permissionId: {
+              roleId: projectManagerRole!.id,
+              permissionId: permission.id,
+            },
+          },
+          update: {},
+          create: {
             roleId: projectManagerRole!.id,
             permissionId: permission.id,
           },
@@ -159,8 +201,15 @@ async function main() {
     permissions
       .filter(p => toPermissions.includes(p.name))
       .map(permission =>
-        prisma.rolePermission.create({
-          data: {
+        prisma.rolePermission.upsert({
+          where: {
+            roleId_permissionId: {
+              roleId: trackingOfficerRole!.id,
+              permissionId: permission.id,
+            },
+          },
+          update: {},
+          create: {
             roleId: trackingOfficerRole!.id,
             permissionId: permission.id,
           },
@@ -174,8 +223,15 @@ async function main() {
     permissions
       .filter(p => ctPermissions.includes(p.name))
       .map(permission =>
-        prisma.rolePermission.create({
-          data: {
+        prisma.rolePermission.upsert({
+          where: {
+            roleId_permissionId: {
+              roleId: customerTeamRole!.id,
+              permissionId: permission.id,
+            },
+          },
+          update: {},
+          create: {
             roleId: customerTeamRole!.id,
             permissionId: permission.id,
           },
@@ -189,8 +245,15 @@ async function main() {
     permissions
       .filter(p => commPermissions.includes(p.name))
       .map(permission =>
-        prisma.rolePermission.create({
-          data: {
+        prisma.rolePermission.upsert({
+          where: {
+            roleId_permissionId: {
+              roleId: commissionerRole!.id,
+              permissionId: permission.id,
+            },
+          },
+          update: {},
+          create: {
             roleId: commissionerRole!.id,
             permissionId: permission.id,
           },
@@ -204,8 +267,15 @@ async function main() {
     permissions
       .filter(p => userPermissions.includes(p.name))
       .map(permission =>
-        prisma.rolePermission.create({
-          data: {
+        prisma.rolePermission.upsert({
+          where: {
+            roleId_permissionId: {
+              roleId: icsmisUserRole!.id,
+              permissionId: permission.id,
+            },
+          },
+          update: {},
+          create: {
             roleId: icsmisUserRole!.id,
             permissionId: permission.id,
           },
@@ -216,8 +286,10 @@ async function main() {
   console.log('Assigned permissions to roles');
 
   // Create default institution
-  const institution = await prisma.institution.create({
-    data: {
+  const institution = await prisma.institution.upsert({
+    where: { code: 'ICSMIS-HQ' },
+    update: {},
+    create: {
       name: 'ICSMIS Headquarters',
       code: 'ICSMIS-HQ',
       description: 'Main ICSMIS institution',
@@ -230,8 +302,15 @@ async function main() {
   console.log('Created institution:', institution.name);
 
   // Create default department
-  const department = await prisma.department.create({
-    data: {
+  const department = await prisma.department.upsert({
+    where: {
+      institutionId_code: {
+        institutionId: institution.id,
+        code: 'IT',
+      },
+    },
+    update: {},
+    create: {
       name: 'IT Department',
       code: 'IT',
       institutionId: institution.id,
@@ -242,36 +321,46 @@ async function main() {
 
   // Create ICSMIS modules
   const modules = await Promise.all([
-    prisma.icsMisModule.create({
-      data: {
+    prisma.icsMisModule.upsert({
+      where: { code: 'TAX' },
+      update: {},
+      create: {
         name: 'Tax Administration',
         code: 'TAX',
         description: 'Tax management and administration module',
       },
     }),
-    prisma.icsMisModule.create({
-      data: {
+    prisma.icsMisModule.upsert({
+      where: { code: 'CUSTOMS' },
+      update: {},
+      create: {
         name: 'Customs Management',
         code: 'CUSTOMS',
         description: 'Customs and border management module',
       },
     }),
-    prisma.icsMisModule.create({
-      data: {
+    prisma.icsMisModule.upsert({
+      where: { code: 'REVENUE' },
+      update: {},
+      create: {
         name: 'Revenue Collection',
         code: 'REVENUE',
         description: 'Revenue collection and management module',
       },
     }),
-    prisma.icsMisModule.create({
-      data: {
+    prisma.icsMisModule.upsert({
+      where: { code: 'AUDIT' },
+      update: {},
+      create: {
         name: 'Audit Management',
         code: 'AUDIT',
         description: 'Audit and compliance module',
       },
     }),
-    prisma.icsMisModule.create({
-      data: {
+    prisma.icsMisModule.upsert({
+      where: { code: 'REPORT' },
+      update: {},
+      create: {
         name: 'Reporting',
         code: 'REPORT',
         description: 'Reporting and analytics module',
@@ -283,38 +372,50 @@ async function main() {
 
   // Create issue types
   const issueTypes = await Promise.all([
-    prisma.issueType.create({
-      data: {
+    prisma.issueType.upsert({
+      where: { name: 'Bug' },
+      update: {},
+      create: {
         name: 'Bug',
         description: 'Software defect or error',
       },
     }),
-    prisma.issueType.create({
-      data: {
+    prisma.issueType.upsert({
+      where: { name: 'Enhancement' },
+      update: {},
+      create: {
         name: 'Enhancement',
         description: 'Improvement to existing functionality',
       },
     }),
-    prisma.issueType.create({
-      data: {
+    prisma.issueType.upsert({
+      where: { name: 'New Feature' },
+      update: {},
+      create: {
         name: 'New Feature',
         description: 'New functionality request',
       },
     }),
-    prisma.issueType.create({
-      data: {
+    prisma.issueType.upsert({
+      where: { name: 'Configuration' },
+      update: {},
+      create: {
         name: 'Configuration',
         description: 'System configuration issue',
       },
     }),
-    prisma.issueType.create({
-      data: {
+    prisma.issueType.upsert({
+      where: { name: 'Performance' },
+      update: {},
+      create: {
         name: 'Performance',
         description: 'Performance-related issue',
       },
     }),
-    prisma.issueType.create({
-      data: {
+    prisma.issueType.upsert({
+      where: { name: 'Access' },
+      update: {},
+      create: {
         name: 'Access',
         description: 'Access and permission issue',
       },
@@ -325,8 +426,10 @@ async function main() {
 
   // Create default admin user
   const hashedPassword = await bcrypt.hash('Admin@123', 10);
-  const adminUser = await prisma.user.create({
-    data: {
+  const adminUser = await prisma.user.upsert({
+    where: { email: 'admin@fcsc.com' },
+    update: {},
+    create: {
       email: 'admin@fcsc.com',
       password: hashedPassword,
       firstName: 'System',
