@@ -46,6 +46,9 @@ COPY --from=builder /app/prisma ./prisma
 # Create uploads directory
 RUN mkdir -p uploads
 
+# Run migrations and seed during build
+RUN npx prisma migrate deploy && npx prisma db seed
+
 # Expose port
 EXPOSE 3000
 
