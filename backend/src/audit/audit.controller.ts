@@ -20,7 +20,7 @@ export class AuditController {
   }
 
   @Get('user/:userId')
-  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER')
   @ApiOperation({ summary: 'Get activity logs for a user' })
   @ApiResponse({ status: 200, description: 'Activity logs retrieved' })
   getUserActivityLogs(@Query('userId') userId: string) {
@@ -28,10 +28,18 @@ export class AuditController {
   }
 
   @Get('all')
-  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER')
   @ApiOperation({ summary: 'Get all activity logs' })
   @ApiResponse({ status: 200, description: 'Activity logs retrieved' })
   getAllActivityLogs(@Query() filters: any) {
     return this.auditService.getAllActivityLogs(filters);
+  }
+
+  @Get('stats')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER')
+  @ApiOperation({ summary: 'Get activity statistics' })
+  @ApiResponse({ status: 200, description: 'Activity statistics retrieved' })
+  getActivityStats() {
+    return this.auditService.getActivityStats();
   }
 }

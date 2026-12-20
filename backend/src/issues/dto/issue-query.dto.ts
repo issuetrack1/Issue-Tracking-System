@@ -42,6 +42,11 @@ export class IssueQueryDto {
   @ApiProperty({ required: false })
   @IsOptional()
   @IsUUID()
+  categoryId?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsUUID()
   submittedById?: string;
 
   @ApiProperty({ required: false })
@@ -70,6 +75,12 @@ export class IssueQueryDto {
   @IsBoolean()
   @Type(() => Boolean)
   isReopened?: boolean;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  @Type(() => Boolean)
+  isDraft?: boolean;
 
   @ApiProperty({ required: false })
   @IsOptional()

@@ -14,11 +14,21 @@ import {
   Settings,
   Menu,
   X,
+  ClipboardList,
+  Search,
+  Code,
+  TestTube,
+  AlertTriangle,
 } from 'lucide-react';
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Issues', href: '/issues', icon: FileText },
+  { name: 'Assignments', href: '/assignments', icon: ClipboardList },
+  { name: 'Investigations', href: '/investigations', icon: Search },
+  { name: 'Implementations', href: '/implementations', icon: Code },
+  { name: 'Testing', href: '/testing', icon: TestTube },
+  { name: 'Escalations', href: '/escalations', icon: AlertTriangle },
   { name: 'Users', href: '/users', icon: Users },
   { name: 'Institutions', href: '/institutions', icon: Building2 },
   { name: 'Reports', href: '/reports', icon: FileText },

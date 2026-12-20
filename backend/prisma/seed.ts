@@ -29,31 +29,31 @@ async function main() {
       update: {},
       create: {
         name: 'TRACKING_OFFICER',
-        description: 'Tracking Officer managing issue workflow',
+        description: 'Issues Track Officer managing issue workflow',
       },
     }),
     prisma.role.upsert({
-      where: { name: 'CUSTOMER_TEAM' },
+      where: { name: 'DEVELOPER_TEAM' },
       update: {},
       create: {
-        name: 'CUSTOMER_TEAM',
-        description: 'Customer Team handling user inquiries',
+        name: 'DEVELOPER_TEAM',
+        description: 'Developer Team handling technical implementation',
       },
     }),
     prisma.role.upsert({
-      where: { name: 'COMMISSIONER' },
+      where: { name: 'INSTITUTION_USER' },
       update: {},
       create: {
-        name: 'COMMISSIONER',
-        description: 'Commissioner with oversight access',
+        name: 'INSTITUTION_USER',
+        description: 'Institution User submitting and tracking issues',
       },
     }),
     prisma.role.upsert({
-      where: { name: 'ICSMIS_USER' },
+      where: { name: 'INSTITUTION_HEAD' },
       update: {},
       create: {
-        name: 'ICSMIS_USER',
-        description: 'ICSMIS User submitting and tracking issues',
+        name: 'INSTITUTION_HEAD',
+        description: 'Institution Head / Authorized Representative',
       },
     }),
   ]);
@@ -150,9 +150,9 @@ async function main() {
   const systemAdminRole = roles.find(r => r.name === 'SYSTEM_ADMIN');
   const projectManagerRole = roles.find(r => r.name === 'PROJECT_MANAGER');
   const trackingOfficerRole = roles.find(r => r.name === 'TRACKING_OFFICER');
-  const customerTeamRole = roles.find(r => r.name === 'CUSTOMER_TEAM');
-  const commissionerRole = roles.find(r => r.name === 'COMMISSIONER');
-  const icsmisUserRole = roles.find(r => r.name === 'ICSMIS_USER');
+  const developerTeamRole = roles.find(r => r.name === 'DEVELOPER_TEAM');
+  const institutionUserRole = roles.find(r => r.name === 'INSTITUTION_USER');
+  const institutionHeadRole = roles.find(r => r.name === 'INSTITUTION_HEAD');
 
   // System Admin gets all permissions
   await Promise.all(
@@ -217,66 +217,66 @@ async function main() {
       )
   );
 
-  // Customer Team permissions
-  const ctPermissions = ['create_issue', 'read_issue', 'update_issue'];
+  // Developer Team permissions
+  const dtPermissions = ['create_issue', 'read_issue', 'update_issue', 'verify_issue'];
   await Promise.all(
     permissions
-      .filter(p => ctPermissions.includes(p.name))
+      .filter(p => dtPermissions.includes(p.name))
       .map(permission =>
         prisma.rolePermission.upsert({
           where: {
             roleId_permissionId: {
-              roleId: customerTeamRole!.id,
+              roleId: developerTeamRole!.id,
               permissionId: permission.id,
             },
           },
           update: {},
           create: {
-            roleId: customerTeamRole!.id,
+            roleId: developerTeamRole!.id,
             permissionId: permission.id,
           },
         })
       )
   );
 
-  // Commissioner permissions
-  const commPermissions = ['read_issue', 'generate_reports'];
+  // Institution User permissions
+  const iuPermissions = ['create_issue', 'read_issue'];
   await Promise.all(
     permissions
-      .filter(p => commPermissions.includes(p.name))
+      .filter(p => iuPermissions.includes(p.name))
       .map(permission =>
         prisma.rolePermission.upsert({
           where: {
             roleId_permissionId: {
-              roleId: commissionerRole!.id,
+              roleId: institutionUserRole!.id,
               permissionId: permission.id,
             },
           },
           update: {},
           create: {
-            roleId: commissionerRole!.id,
+            roleId: institutionUserRole!.id,
             permissionId: permission.id,
           },
         })
       )
   );
 
-  // ICSMIS User permissions
-  const userPermissions = ['create_issue', 'read_issue'];
+  // Institution Head permissions
+  const ihPermissions = ['read_issue', 'generate_reports'];
   await Promise.all(
     permissions
-      .filter(p => userPermissions.includes(p.name))
+      .filter(p => ihPermissions.includes(p.name))
       .map(permission =>
         prisma.rolePermission.upsert({
           where: {
             roleId_permissionId: {
-              roleId: icsmisUserRole!.id,
+              roleId: institutionHeadRole!.id,
               permissionId: permission.id,
             },
           },
           update: {},
           create: {
-            roleId: icsmisUserRole!.id,
+            roleId: institutionHeadRole!.id,
             permissionId: permission.id,
           },
         })

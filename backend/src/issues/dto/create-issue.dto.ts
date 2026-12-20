@@ -31,6 +31,11 @@ export class CreateIssueDto {
   @IsUUID()
   issueTypeId: string;
 
+  @ApiProperty({ example: 'uuid', required: false })
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string;
+
   @ApiProperty({ example: 'John Doe' })
   @IsString()
   contactName: string;

@@ -31,12 +31,14 @@ export class IssuesService {
         departmentId: user.departmentId,
         status: IssueStatus.SUBMITTED,
         developmentStatus: DevelopmentStatus.NOT_STARTED,
+        isDraft: false,
       },
       include: {
         institution: true,
         department: true,
         module: true,
         issueType: true,
+        category: true,
         submittedBy: true,
       },
     });
@@ -45,6 +47,103 @@ export class IssuesService {
     await this.createActivityLog(issue.id, userId, 'ISSUE_CREATED', 'Issue', issue.id, null, issue);
 
     return issue;
+  }
+
+  async createDraft(createIssueDto: CreateIssueDto, userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { institution: true, department: true, role: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const trackingNumber = await this.generateTrackingNumber();
+
+    const issue = await this.prisma.issue.create({
+      data: {
+        ...createIssueDto,
+        trackingNumber,
+        submittedById: userId,
+        institutionId: user.institutionId,
+        departmentId: user.departmentId,
+        status: IssueStatus.DRAFT,
+        developmentStatus: DevelopmentStatus.NOT_STARTED,
+        isDraft: true,
+        draftSavedAt: new Date(),
+      },
+      include: {
+        institution: true,
+        department: true,
+        module: true,
+        issueType: true,
+        category: true,
+        submittedBy: true,
+      },
+    });
+
+    await this.createActivityLog(issue.id, userId, 'DRAFT_CREATED', 'Issue', issue.id, null, issue);
+
+    return issue;
+  }
+
+  async updateDraft(id: string, updateIssueDto: UpdateIssueDto, userId: string) {
+    const issue = await this.findOne(id);
+    
+    if (!issue.isDraft) {
+      throw new ForbiddenException('Only draft issues can be updated as drafts');
+    }
+
+    const updatedIssue = await this.prisma.issue.update({
+      where: { id },
+      data: {
+        ...updateIssueDto,
+        draftSavedAt: new Date(),
+      },
+      include: {
+        institution: true,
+        department: true,
+        module: true,
+        issueType: true,
+        category: true,
+        submittedBy: true,
+      },
+    });
+
+    await this.createActivityLog(id, userId, 'DRAFT_UPDATED', 'Issue', id, issue, updatedIssue);
+
+    return updatedIssue;
+  }
+
+  async submitDraft(id: string, userId: string) {
+    const issue = await this.findOne(id);
+    
+    if (!issue.isDraft) {
+      throw new ForbiddenException('Issue is not a draft');
+    }
+
+    const updatedIssue = await this.prisma.issue.update({
+      where: { id },
+      data: {
+        status: IssueStatus.SUBMITTED,
+        isDraft: false,
+        draftSavedAt: null,
+      },
+      include: {
+        institution: true,
+        department: true,
+        module: true,
+        issueType: true,
+        category: true,
+        submittedBy: true,
+      },
+    });
+
+    await this.createStatusHistory(id, IssueStatus.DRAFT, IssueStatus.SUBMITTED, userId, 'Draft submitted');
+    await this.createActivityLog(id, userId, 'DRAFT_SUBMITTED', 'Issue', id, issue, updatedIssue);
+
+    return updatedIssue;
   }
 
   async findAll(query: IssueQueryDto, userId?: string, userRole?: string) {
@@ -56,12 +155,14 @@ export class IssuesService {
     if (query.institutionId) where.institutionId = query.institutionId;
     if (query.moduleId) where.moduleId = query.moduleId;
     if (query.issueTypeId) where.issueTypeId = query.issueTypeId;
+    if (query.categoryId) where.categoryId = query.categoryId;
     if (query.submittedById) where.submittedById = query.submittedById;
     if (query.assignedToId) where.assignedToId = query.assignedToId;
     if (query.reviewedById) where.reviewedById = query.reviewedById;
     if (query.approvedById) where.approvedById = query.approvedById;
     if (query.isOverdue !== undefined) where.isOverdue = query.isOverdue;
     if (query.isReopened !== undefined) where.isReopened = query.isReopened;
+    if (query.isDraft !== undefined) where.isDraft = query.isDraft;
 
     if (query.search) {
       where.OR = [
@@ -77,14 +178,14 @@ export class IssuesService {
       if (query.dateTo) where.createdAt.lte = new Date(query.dateTo);
     }
 
-    if (userRole === 'ICSMIS_USER' && userId) {
+    if (userRole === 'INSTITUTION_USER' && userId) {
       const user = await this.prisma.user.findUnique({ where: { id: userId } });
       if (user?.institutionId) {
         where.institutionId = user.institutionId;
       }
     }
 
-    if (userRole === 'CUSTOMER_TEAM' && userId) {
+    if (userRole === 'DEVELOPER_TEAM' && userId) {
       where.assignedToId = userId;
     }
 
@@ -100,6 +201,7 @@ export class IssuesService {
           department: true,
           module: true,
           issueType: true,
+          category: true,
           submittedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
           reviewedBy: { select: { id: true, firstName: true, lastName: true } },
           approvedBy: { select: { id: true, firstName: true, lastName: true } },
@@ -132,6 +234,7 @@ export class IssuesService {
         department: true,
         module: true,
         issueType: true,
+        category: true,
         submittedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
         reviewedBy: { select: { id: true, firstName: true, lastName: true } },
         approvedBy: { select: { id: true, firstName: true, lastName: true } },
@@ -144,6 +247,11 @@ export class IssuesService {
         statusHistory: { include: { changedBy: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: 'desc' } },
         duplicateOf: { select: { id: true, trackingNumber: true, title: true } },
         duplicates: { select: { id: true, trackingNumber: true, title: true } },
+        assignments: { include: { assignedTo: { select: { id: true, firstName: true, lastName: true } }, assignedBy: { select: { id: true, firstName: true, lastName: true } } } },
+        investigations: { include: { investigator: { select: { id: true, firstName: true, lastName: true } } } },
+        resolutions: { include: { resolvedBy: { select: { id: true, firstName: true, lastName: true } } } },
+        testing: { include: { testedBy: { select: { id: true, firstName: true, lastName: true } } } },
+        escalations: { include: { escalatedBy: { select: { id: true, firstName: true, lastName: true } }, escalatedTo: { select: { id: true, firstName: true, lastName: true } } } },
       },
     });
 
@@ -151,14 +259,14 @@ export class IssuesService {
       throw new NotFoundException(`Issue with ID ${id} not found`);
     }
 
-    if (userRole === 'ICSMIS_USER' && userId) {
+    if (userRole === 'INSTITUTION_USER' && userId) {
       const user = await this.prisma.user.findUnique({ where: { id: userId } });
       if (user?.institutionId && issue.institutionId !== user.institutionId) {
         throw new ForbiddenException('Access denied');
       }
     }
 
-    if (userRole === 'CUSTOMER_TEAM' && userId && issue.assignedToId !== userId) {
+    if (userRole === 'DEVELOPER_TEAM' && userId && issue.assignedToId !== userId) {
       throw new ForbiddenException('Access denied');
     }
 
@@ -176,6 +284,7 @@ export class IssuesService {
         department: true,
         module: true,
         issueType: true,
+        category: true,
         submittedBy: true,
       },
     });
@@ -206,51 +315,60 @@ export class IssuesService {
   async getDashboardStats(userId: string, userRole: string) {
     const where: any = {};
 
-    if (userRole === 'ICSMIS_USER') {
+    if (userRole === 'INSTITUTION_USER') {
       const user = await this.prisma.user.findUnique({ where: { id: userId } });
       if (user?.institutionId) {
         where.institutionId = user.institutionId;
       }
-    } else if (userRole === 'CUSTOMER_TEAM') {
+    } else if (userRole === 'DEVELOPER_TEAM') {
       where.assignedToId = userId;
     }
 
     const [
       total,
+      draft,
       submitted,
       underReview,
       approved,
       rejected,
       assigned,
-      underDevelopment,
+      underInvestigation,
+      underImplementation,
+      underTesting,
       underVerification,
-      completed,
+      verified,
       closed,
       overdue,
     ] = await Promise.all([
       this.prisma.issue.count({ where }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.DRAFT } }),
       this.prisma.issue.count({ where: { ...where, status: IssueStatus.SUBMITTED } }),
       this.prisma.issue.count({ where: { ...where, status: IssueStatus.UNDER_REVIEW } }),
       this.prisma.issue.count({ where: { ...where, status: IssueStatus.APPROVED } }),
       this.prisma.issue.count({ where: { ...where, status: IssueStatus.REJECTED } }),
       this.prisma.issue.count({ where: { ...where, status: IssueStatus.ASSIGNED } }),
-      this.prisma.issue.count({ where: { ...where, status: IssueStatus.UNDER_DEVELOPMENT } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.UNDER_INVESTIGATION } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.UNDER_IMPLEMENTATION } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.UNDER_TESTING } }),
       this.prisma.issue.count({ where: { ...where, status: IssueStatus.UNDER_VERIFICATION } }),
-      this.prisma.issue.count({ where: { ...where, status: IssueStatus.COMPLETED } }),
+      this.prisma.issue.count({ where: { ...where, status: IssueStatus.VERIFIED } }),
       this.prisma.issue.count({ where: { ...where, status: IssueStatus.CLOSED } }),
       this.prisma.issue.count({ where: { ...where, isOverdue: true } }),
     ]);
 
     return {
       total,
+      draft,
       submitted,
       underReview,
       approved,
       rejected,
       assigned,
-      underDevelopment,
+      underInvestigation,
+      underImplementation,
+      underTesting,
       underVerification,
-      completed,
+      verified,
       closed,
       overdue,
     };
@@ -271,10 +389,10 @@ export class IssuesService {
       byDevelopmentStatus,
     ] = await Promise.all([
       this.prisma.issue.count(),
-      this.prisma.issue.count({ where: { status: { in: [IssueStatus.COMPLETED, IssueStatus.CLOSED] } } }),
-      this.prisma.issue.count({ where: { status: { notIn: [IssueStatus.COMPLETED, IssueStatus.CLOSED, IssueStatus.REJECTED] } } }),
-      this.prisma.issue.count({ where: { status: IssueStatus.UNDER_DEVELOPMENT } }),
-      this.prisma.issue.count({ where: { status: { in: [IssueStatus.SUBMITTED, IssueStatus.UNDER_REVIEW, IssueStatus.FORWARDED_TO_MANAGER] } } }),
+      this.prisma.issue.count({ where: { status: { in: [IssueStatus.VERIFIED, IssueStatus.CLOSED] } } }),
+      this.prisma.issue.count({ where: { status: { notIn: [IssueStatus.VERIFIED, IssueStatus.CLOSED, IssueStatus.REJECTED] } } }),
+      this.prisma.issue.count({ where: { status: { in: [IssueStatus.UNDER_INVESTIGATION, IssueStatus.UNDER_IMPLEMENTATION, IssueStatus.UNDER_TESTING, IssueStatus.UNDER_VERIFICATION] } } }),
+      this.prisma.issue.count({ where: { status: { in: [IssueStatus.SUBMITTED, IssueStatus.UNDER_REVIEW] } } }),
       this.prisma.issue.count({ where: { status: IssueStatus.REJECTED } }),
       this.prisma.issue.count({ where: { isOverdue: true } }),
       this.prisma.issue.groupBy({

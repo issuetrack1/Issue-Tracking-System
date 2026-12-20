@@ -31,6 +31,78 @@ export class AuditService {
     });
   }
 
+  async logAssignmentActivity(issueId: string, userId: string, action: string, assignmentId: string, oldValues?: any, newValues?: any) {
+    return this.logActivity({
+      issueId,
+      userId,
+      action,
+      entityType: 'ASSIGNMENT',
+      entityId: assignmentId,
+      oldValues,
+      newValues,
+    });
+  }
+
+  async logInvestigationActivity(issueId: string, userId: string, action: string, investigationId: string, oldValues?: any, newValues?: any) {
+    return this.logActivity({
+      issueId,
+      userId,
+      action,
+      entityType: 'INVESTIGATION',
+      entityId: investigationId,
+      oldValues,
+      newValues,
+    });
+  }
+
+  async logImplementationActivity(issueId: string, userId: string, action: string, implementationId: string, oldValues?: any, newValues?: any) {
+    return this.logActivity({
+      issueId,
+      userId,
+      action,
+      entityType: 'IMPLEMENTATION',
+      entityId: implementationId,
+      oldValues,
+      newValues,
+    });
+  }
+
+  async logTestingActivity(issueId: string, userId: string, action: string, testingId: string, oldValues?: any, newValues?: any) {
+    return this.logActivity({
+      issueId,
+      userId,
+      action,
+      entityType: 'TESTING',
+      entityId: testingId,
+      oldValues,
+      newValues,
+    });
+  }
+
+  async logEscalationActivity(issueId: string, userId: string, action: string, escalationId: string, oldValues?: any, newValues?: any) {
+    return this.logActivity({
+      issueId,
+      userId,
+      action,
+      entityType: 'ESCALATION',
+      entityId: escalationId,
+      oldValues,
+      newValues,
+    });
+  }
+
+  async logVerificationActivity(issueId: string, userId: string, action: string, verificationId: string, oldValues?: any, newValues?: any) {
+    return this.logActivity({
+      issueId,
+      userId,
+      action,
+      entityType: 'VERIFICATION',
+      entityId: verificationId,
+      oldValues,
+      newValues,
+    });
+  }
+
   async getIssueActivityLogs(issueId: string) {
     return this.prisma.issueActivityLog.findMany({
       where: { issueId },
@@ -72,5 +144,39 @@ export class AuditService {
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
+  }
+
+  async getActivityStats() {
+    const [
+      totalLogs,
+      byAction,
+      byEntityType,
+      recentActivity,
+    ] = await Promise.all([
+      this.prisma.issueActivityLog.count(),
+      this.prisma.issueActivityLog.groupBy({
+        by: ['action'],
+        _count: { id: true },
+      }),
+      this.prisma.issueActivityLog.groupBy({
+        by: ['entityType'],
+        _count: { id: true },
+      }),
+      this.prisma.issueActivityLog.findMany({
+        take: 10,
+        include: {
+          user: { select: { id: true, firstName: true, lastName: true, email: true } },
+          issue: { select: { id: true, trackingNumber: true, title: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    return {
+      totalLogs,
+      byAction,
+      byEntityType,
+      recentActivity,
+    };
   }
 }

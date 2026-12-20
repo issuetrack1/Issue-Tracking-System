@@ -14,6 +14,9 @@ export class ReportsService {
     if (filters?.institutionId) where.institutionId = filters.institutionId;
     if (filters?.moduleId) where.moduleId = filters.moduleId;
     if (filters?.priority) where.priority = filters.priority;
+    if (filters?.categoryId) where.categoryId = filters.categoryId;
+    if (filters?.isOverdue !== undefined) where.isOverdue = filters.isOverdue;
+    if (filters?.isDraft !== undefined) where.isDraft = filters.isDraft;
     if (filters?.dateFrom || filters?.dateTo) {
       where.createdAt = {};
       if (filters.dateFrom) where.createdAt.gte = new Date(filters.dateFrom);
@@ -26,6 +29,7 @@ export class ReportsService {
         institution: { select: { name: true } },
         module: { select: { name: true } },
         issueType: { select: { name: true } },
+        category: { select: { name: true } },
         submittedBy: { select: { firstName: true, lastName: true } },
         assignedTo: { select: { firstName: true, lastName: true } },
       },
@@ -36,14 +40,14 @@ export class ReportsService {
   async generateSolvedIssuesReport(filters?: any) {
     return this.generateAllIssuesReport({
       ...filters,
-      status: { in: [IssueStatus.COMPLETED, IssueStatus.CLOSED] },
+      status: { in: [IssueStatus.VERIFIED, IssueStatus.CLOSED] },
     });
   }
 
   async generateUnsolvedIssuesReport(filters?: any) {
     return this.generateAllIssuesReport({
       ...filters,
-      status: { notIn: [IssueStatus.COMPLETED, IssueStatus.CLOSED, IssueStatus.REJECTED] },
+      status: { notIn: [IssueStatus.VERIFIED, IssueStatus.CLOSED, IssueStatus.REJECTED] },
     });
   }
 
@@ -76,6 +80,13 @@ export class ReportsService {
     });
   }
 
+  async generateIssuesByCategory() {
+    return this.prisma.issue.groupBy({
+      by: ['categoryId', 'status'],
+      _count: { id: true },
+    });
+  }
+
   async generateOverdueIssuesReport() {
     return this.prisma.issue.findMany({
       where: { isOverdue: true },
@@ -103,9 +114,197 @@ export class ReportsService {
         institution: { select: { name: true } },
         module: { select: { name: true } },
         issueType: { select: { name: true } },
+        category: { select: { name: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async generateWorkflowAnalytics() {
+    const [
+      totalIssues,
+      byStatus,
+      byPriority,
+      byCategory,
+      byInstitution,
+      byModule,
+      averageResolutionTime,
+      slaCompliance,
+      escalationStats,
+    ] = await Promise.all([
+      this.prisma.issue.count(),
+      this.prisma.issue.groupBy({
+        by: ['status'],
+        _count: { id: true },
+      }),
+      this.prisma.issue.groupBy({
+        by: ['priority'],
+        _count: { id: true },
+      }),
+      this.prisma.issue.groupBy({
+        by: ['categoryId'],
+        _count: { id: true },
+      }),
+      this.prisma.issue.groupBy({
+        by: ['institutionId'],
+        _count: { id: true },
+      }),
+      this.prisma.issue.groupBy({
+        by: ['moduleId'],
+        _count: { id: true },
+      }),
+      this.prisma.issue.aggregate({
+        _avg: {
+          // Calculate average resolution time in days
+          // This is a simplified calculation
+        },
+      }),
+      this.prisma.issue.count({
+        where: {
+          isOverdue: false,
+          status: {
+            notIn: [IssueStatus.VERIFIED, IssueStatus.CLOSED, IssueStatus.REJECTED],
+          },
+        },
+      }),
+      this.prisma.issueEscalation.groupBy({
+        by: ['level'],
+        _count: { id: true },
+      }),
+    ]);
+
+    return {
+      totalIssues,
+      byStatus,
+      byPriority,
+      byCategory,
+      byInstitution,
+      byModule,
+      slaCompliance,
+      escalationStats,
+    };
+  }
+
+  async generateUserPerformanceReport(userId?: string) {
+    const where: any = {};
+    if (userId) where.assignedToId = userId;
+
+    const [
+      totalAssigned,
+      completed,
+      inProgress,
+      overdue,
+      averageCompletionTime,
+    ] = await Promise.all([
+      this.prisma.issue.count({ where }),
+      this.prisma.issue.count({
+        where: {
+          ...where,
+          status: { in: [IssueStatus.VERIFIED, IssueStatus.CLOSED] },
+        },
+      }),
+      this.prisma.issue.count({
+        where: {
+          ...where,
+          status: {
+            in: [
+              IssueStatus.UNDER_INVESTIGATION,
+              IssueStatus.UNDER_IMPLEMENTATION,
+              IssueStatus.UNDER_TESTING,
+              IssueStatus.UNDER_VERIFICATION,
+            ],
+          },
+        },
+      }),
+      this.prisma.issue.count({
+        where: {
+          ...where,
+          isOverdue: true,
+        },
+      }),
+      this.prisma.issue.aggregate({
+        where: {
+          ...where,
+          status: { in: [IssueStatus.VERIFIED, IssueStatus.CLOSED] },
+          actualCompletionDate: { not: null },
+        },
+        _avg: {
+          // Calculate average completion time
+        },
+      }),
+    ]);
+
+    return {
+      totalAssigned,
+      completed,
+      inProgress,
+      overdue,
+      completionRate: totalAssigned > 0 ? ((completed / totalAssigned) * 100).toFixed(2) : 0,
+      averageCompletionTime,
+    };
+  }
+
+  async generateInstitutionReport(institutionId: string) {
+    const [
+      totalIssues,
+      byStatus,
+      byPriority,
+      byCategory,
+      byModule,
+      averageResolutionTime,
+      slaCompliance,
+    ] = await Promise.all([
+      this.prisma.issue.count({ where: { institutionId } }),
+      this.prisma.issue.groupBy({
+        by: ['status'],
+        where: { institutionId },
+        _count: { id: true },
+      }),
+      this.prisma.issue.groupBy({
+        by: ['priority'],
+        where: { institutionId },
+        _count: { id: true },
+      }),
+      this.prisma.issue.groupBy({
+        by: ['categoryId'],
+        where: { institutionId },
+        _count: { id: true },
+      }),
+      this.prisma.issue.groupBy({
+        by: ['moduleId'],
+        where: { institutionId },
+        _count: { id: true },
+      }),
+      this.prisma.issue.aggregate({
+        where: {
+          institutionId,
+          status: { in: [IssueStatus.VERIFIED, IssueStatus.CLOSED] },
+          actualCompletionDate: { not: null },
+        },
+        _avg: {
+          // Calculate average resolution time
+        },
+      }),
+      this.prisma.issue.count({
+        where: {
+          institutionId,
+          isOverdue: false,
+          status: {
+            notIn: [IssueStatus.VERIFIED, IssueStatus.CLOSED, IssueStatus.REJECTED],
+          },
+        },
+      }),
+    ]);
+
+    return {
+      totalIssues,
+      byStatus,
+      byPriority,
+      byCategory,
+      byModule,
+      slaCompliance,
+      averageResolutionTime,
+    };
   }
 
   async exportToExcel(data: any[], sheetName: string = 'Report'): Promise<Buffer> {

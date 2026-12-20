@@ -14,63 +14,91 @@ export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Get('all-issues')
-  @Roles('PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
   @ApiOperation({ summary: 'Get all issues report' })
   async getAllIssuesReport(@Query() filters: any) {
     return this.reportsService.generateAllIssuesReport(filters);
   }
 
   @Get('solved-issues')
-  @Roles('PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
   @ApiOperation({ summary: 'Get solved issues report' })
   async getSolvedIssuesReport(@Query() filters: any) {
     return this.reportsService.generateSolvedIssuesReport(filters);
   }
 
   @Get('unsolved-issues')
-  @Roles('PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
   @ApiOperation({ summary: 'Get unsolved issues report' })
   async getUnsolvedIssuesReport(@Query() filters: any) {
     return this.reportsService.generateUnsolvedIssuesReport(filters);
   }
 
   @Get('by-institution')
-  @Roles('PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
   @ApiOperation({ summary: 'Get issues by institution report' })
   async getIssuesByInstitution(@Query('institutionId') institutionId?: string) {
     return this.reportsService.generateIssuesByInstitution(institutionId);
   }
 
   @Get('by-module')
-  @Roles('PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
   @ApiOperation({ summary: 'Get issues by module report' })
   async getIssuesByModule(@Query('moduleId') moduleId?: string) {
     return this.reportsService.generateIssuesByModule(moduleId);
   }
 
   @Get('by-priority')
-  @Roles('PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
   @ApiOperation({ summary: 'Get issues by priority report' })
   async getIssuesByPriority() {
     return this.reportsService.generateIssuesByPriority();
   }
 
+  @Get('by-category')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
+  @ApiOperation({ summary: 'Get issues by category report' })
+  async getIssuesByCategory() {
+    return this.reportsService.generateIssuesByCategory();
+  }
+
   @Get('overdue')
-  @Roles('TRACKING_OFFICER', 'PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
   @ApiOperation({ summary: 'Get overdue issues report' })
   async getOverdueIssuesReport() {
     return this.reportsService.generateOverdueIssuesReport();
   }
 
   @Get('monthly/:year/:month')
-  @Roles('PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
   @ApiOperation({ summary: 'Get monthly report' })
   async getMonthlyReport(@Query('year') year: number, @Query('month') month: number) {
     return this.reportsService.generateMonthlyReport(year, month);
   }
 
+  @Get('analytics/workflow')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER')
+  @ApiOperation({ summary: 'Get workflow analytics' })
+  async getWorkflowAnalytics() {
+    return this.reportsService.generateWorkflowAnalytics();
+  }
+
+  @Get('analytics/user-performance')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER')
+  @ApiOperation({ summary: 'Get user performance report' })
+  async getUserPerformanceReport(@Query('userId') userId?: string) {
+    return this.reportsService.generateUserPerformanceReport(userId);
+  }
+
+  @Get('analytics/institution/:institutionId')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
+  @ApiOperation({ summary: 'Get institution report' })
+  async getInstitutionReport(@Query('institutionId') institutionId: string) {
+    return this.reportsService.generateInstitutionReport(institutionId);
+  }
+
   @Post('export/excel')
-  @Roles('PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
   @ApiOperation({ summary: 'Export report to Excel' })
   async exportToExcel(@Body() body: { data: any[]; sheetName?: string }, @Res() res: Response) {
     const buffer = await this.reportsService.exportToExcel(body.data, body.sheetName);
@@ -80,7 +108,7 @@ export class ReportsController {
   }
 
   @Post('export/pdf')
-  @Roles('PROJECT_MANAGER', 'COMMISSIONER')
+  @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER', 'TRACKING_OFFICER', 'INSTITUTION_HEAD')
   @ApiOperation({ summary: 'Export report to PDF' })
   async exportToPDF(@Body() body: { data: any[]; title: string }, @Res() res: Response) {
     const buffer = await this.reportsService.exportToPDF(body.data, body.title);

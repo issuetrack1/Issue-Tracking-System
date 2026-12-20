@@ -16,6 +16,13 @@ import { ReportsModule } from './reports/reports.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AuditModule } from './audit/audit.module';
 import { HealthModule } from './health/health.module';
+import { AssignmentsModule } from './assignments/assignments.module';
+import { InvestigationsModule } from './investigations/investigations.module';
+import { ImplementationsModule } from './implementations/implementations.module';
+import { TestingModule } from './testing/testing.module';
+import { EscalationsModule } from './escalations/escalations.module';
+import { SlaModule } from './sla/sla.module';
+import { SettingsModule } from './settings/settings.module';
 
 @Module({
   imports: [
@@ -41,6 +48,13 @@ import { HealthModule } from './health/health.module';
     NotificationsModule,
     AuditModule,
     HealthModule,
+    AssignmentsModule,
+    InvestigationsModule,
+    ImplementationsModule,
+    TestingModule,
+    EscalationsModule,
+    SlaModule,
+    SettingsModule,
   ],
   providers: [
     {
