@@ -43,54 +43,6 @@ export class AuditService {
     });
   }
 
-  async logInvestigationActivity(issueId: string, userId: string, action: string, investigationId: string, oldValues?: any, newValues?: any) {
-    return this.logActivity({
-      issueId,
-      userId,
-      action,
-      entityType: 'INVESTIGATION',
-      entityId: investigationId,
-      oldValues,
-      newValues,
-    });
-  }
-
-  async logImplementationActivity(issueId: string, userId: string, action: string, implementationId: string, oldValues?: any, newValues?: any) {
-    return this.logActivity({
-      issueId,
-      userId,
-      action,
-      entityType: 'IMPLEMENTATION',
-      entityId: implementationId,
-      oldValues,
-      newValues,
-    });
-  }
-
-  async logTestingActivity(issueId: string, userId: string, action: string, testingId: string, oldValues?: any, newValues?: any) {
-    return this.logActivity({
-      issueId,
-      userId,
-      action,
-      entityType: 'TESTING',
-      entityId: testingId,
-      oldValues,
-      newValues,
-    });
-  }
-
-  async logEscalationActivity(issueId: string, userId: string, action: string, escalationId: string, oldValues?: any, newValues?: any) {
-    return this.logActivity({
-      issueId,
-      userId,
-      action,
-      entityType: 'ESCALATION',
-      entityId: escalationId,
-      oldValues,
-      newValues,
-    });
-  }
-
   async logVerificationActivity(issueId: string, userId: string, action: string, verificationId: string, oldValues?: any, newValues?: any) {
     return this.logActivity({
       issueId,

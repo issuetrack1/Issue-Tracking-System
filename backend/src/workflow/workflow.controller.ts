@@ -92,46 +92,11 @@ export class WorkflowController {
     return this.workflowService.assignIssue(id, req.user.id, dto.assignedToId, undefined, undefined, dto.remarks);
   }
 
-  @Post('issues/:id/start-investigation')
+  @Post('issues/:id/start-development')
   @Roles('DEVELOPER_TEAM')
-  @ApiOperation({ summary: 'Start investigation' })
-  startInvestigation(@Param('id') id: string, @Request() req) {
-    return this.workflowService.startInvestigation(id, req.user.id);
-  }
-
-  @Post('issues/:id/complete-investigation')
-  @Roles('DEVELOPER_TEAM')
-  @ApiOperation({ summary: 'Complete investigation' })
-  completeInvestigation(@Param('id') id: string, @Body() dto: any, @Request() req) {
-    return this.workflowService.completeInvestigation(id, req.user.id, dto);
-  }
-
-  @Post('issues/:id/start-implementation')
-  @Roles('DEVELOPER_TEAM')
-  @ApiOperation({ summary: 'Start implementation' })
-  startImplementation(@Param('id') id: string, @Request() req) {
-    return this.workflowService.startImplementation(id, req.user.id);
-  }
-
-  @Post('issues/:id/complete-implementation')
-  @Roles('DEVELOPER_TEAM')
-  @ApiOperation({ summary: 'Complete implementation' })
-  completeImplementation(@Param('id') id: string, @Body() dto: any, @Request() req) {
-    return this.workflowService.completeImplementation(id, req.user.id, dto);
-  }
-
-  @Post('issues/:id/start-testing')
-  @Roles('DEVELOPER_TEAM')
-  @ApiOperation({ summary: 'Start testing' })
-  startTesting(@Param('id') id: string, @Request() req) {
-    return this.workflowService.startTesting(id, req.user.id);
-  }
-
-  @Post('issues/:id/complete-testing')
-  @Roles('DEVELOPER_TEAM')
-  @ApiOperation({ summary: 'Complete testing' })
-  completeTesting(@Param('id') id: string, @Body() dto: any, @Request() req) {
-    return this.workflowService.completeTesting(id, req.user.id, dto);
+  @ApiOperation({ summary: 'Start development' })
+  startDevelopment(@Param('id') id: string, @Request() req) {
+    return this.workflowService.startDevelopment(id, req.user.id);
   }
 
   @Post('issues/:id/submit-verification')

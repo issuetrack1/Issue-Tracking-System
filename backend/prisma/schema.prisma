@@ -26,12 +26,7 @@ enum IssueStatus {
   APPROVED
   REJECTED
   ASSIGNED
-  UNDER_INVESTIGATION
-  INVESTIGATION_COMPLETED
   UNDER_IMPLEMENTATION
-  IMPLEMENTATION_COMPLETED
-  UNDER_TESTING
-  TESTING_COMPLETED
   UNDER_VERIFICATION
   VERIFIED
   CLOSED
@@ -72,19 +67,6 @@ enum VerificationResult {
   NEEDS_CORRECTION
 }
 
-enum TestingOutcome {
-  PASSED
-  FAILED
-  PARTIALLY_PASSED
-  REQUIRES_FURTHER_TESTING
-}
-
-enum EscalationLevel {
-  LEVEL_1
-  LEVEL_2
-  LEVEL_3
-}
-
 enum IssueCategoryEnum {
   BUG_TECHNICAL_ERROR
   FUNCTIONAL_ISSUE
@@ -105,27 +87,6 @@ enum AssignmentStatus {
   IN_PROGRESS
   COMPLETED
   REASSIGNED
-}
-
-enum InvestigationStatus {
-  NOT_STARTED
-  IN_PROGRESS
-  COMPLETED
-  ON_HOLD
-}
-
-enum ImplementationStatus {
-  NOT_STARTED
-  IN_PROGRESS
-  COMPLETED
-  DEPLOYED
-}
-
-enum TestingStatus {
-  NOT_STARTED
-  IN_PROGRESS
-  COMPLETED
-  FAILED
 }
 
 enum VerificationStatus {
@@ -245,11 +206,6 @@ model User {
   statusHistory       IssueStatusHistory[]
   assignments         IssueAssignment[]    @relation("AssignedTo")
   assignedByMe        IssueAssignment[]    @relation("AssignedBy")
-  investigations      IssueInvestigation[]
-  resolutions         IssueResolution[]
-  testing             IssueTesting[]
-  escalations         IssueEscalation[]    @relation("EscalatedBy")
-  escalatedTo         IssueEscalation[]    @relation("EscalatedTo")
   reportHistory       ReportHistory[]
 
   @@map("users")
@@ -337,10 +293,6 @@ model Issue {
   activityLogs   IssueActivityLog[]
   notifications  Notification[]
   assignments    IssueAssignment[]
-  investigations IssueInvestigation[]
-  resolutions    IssueResolution[]
-  testing        IssueTesting[]
-  escalations    IssueEscalation[]
 
   @@index([trackingNumber])
   @@index([status])
@@ -525,103 +477,6 @@ model IssueAssignment {
   @@index([assignedToId])
   @@index([status])
   @@map("issue_assignments")
-}
-
-model IssueInvestigation {
-  id                    String              @id @default(uuid())
-  issueId               String
-  issue                 Issue               @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  investigatorId        String
-  investigator          User                @relation(fields: [investigatorId], references: [id])
-  status                InvestigationStatus @default(NOT_STARTED)
-  rootCause             String?
-  findings              String?
-  affectedModules       String?
-  proposedSolution      String?
-  requiredResources     String?
-  estimatedCompletion   DateTime?
-  investigationReport   String?
-  evidence              String?
-  startedAt             DateTime?
-  completedAt           DateTime?
-  createdAt             DateTime            @default(now())
-  updatedAt             DateTime            @updatedAt
-
-  @@index([issueId])
-  @@index([investigatorId])
-  @@index([status])
-  @@map("issue_investigations")
-}
-
-model IssueResolution {
-  id                    String               @id @default(uuid())
-  issueId               String
-  issue                 Issue                @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  resolvedById          String
-  resolvedBy            User                 @relation(fields: [resolvedById], references: [id])
-  status                ImplementationStatus @default(NOT_STARTED)
-  solutionDescription   String?
-  implementationNotes   String?
-  implementationDate    DateTime?
-  releaseReference      String?
-  deploymentNotes       String?
-  businessJustification String?
-  technicalFeasibility  String?
-  estimatedEffort       String?
-  dependencies          String?
-  risks                 String?
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
-
-  @@index([issueId])
-  @@index([resolvedById])
-  @@index([status])
-  @@map("issue_resolutions")
-}
-
-model IssueTesting {
-  id                String         @id @default(uuid())
-  issueId           String
-  issue             Issue          @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  testedById        String
-  testedBy          User           @relation(fields: [testedById], references: [id])
-  status            TestingStatus  @default(NOT_STARTED)
-  testDate          DateTime?
-  testCases         String?
-  expectedResult    String?
-  actualResult      String?
-  outcome           TestingOutcome?
-  failureDescription String?
-  testingEvidence   String?
-  remarks           String?
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
-
-  @@index([issueId])
-  @@index([testedById])
-  @@index([status])
-  @@map("issue_testing")
-}
-
-model IssueEscalation {
-  id              String          @id @default(uuid())
-  issueId         String
-  issue           Issue           @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  escalatedById   String
-  escalatedBy     User            @relation("EscalatedBy", fields: [escalatedById], references: [id])
-  escalatedToId   String?
-  escalatedTo     User?           @relation("EscalatedTo", fields: [escalatedToId], references: [id])
-  level           EscalationLevel
-  reason          String
-  actionTaken     String?
-  resolvedAt      DateTime?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-
-  @@index([issueId])
-  @@index([escalatedById])
-  @@index([level])
-  @@map("issue_escalations")
 }
 
 model IssueCategory {

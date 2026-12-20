@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
-import { IssueStatus, IssuePriority, EscalationLevel } from '@prisma/client';
+import { IssueStatus, IssuePriority } from '@prisma/client';
 
 @Injectable()
 export class SlaService {
@@ -31,7 +31,7 @@ export class SlaService {
 
       for (const issue of overdueIssues) {
         await this.markIssueAsOverdue(issue.id);
-        await this.createEscalationForOverdueIssue(issue);
+        await this.sendOverdueNotification(issue);
       }
 
       this.logger.log(`Found ${overdueIssues.length} overdue issues`);
@@ -82,79 +82,29 @@ export class SlaService {
     });
   }
 
-  private async createEscalationForOverdueIssue(issue: any) {
-    // Determine escalation level based on priority and days overdue
-    const daysOverdue = Math.floor(
-      (Date.now() - new Date(issue.slaDeadline).getTime()) / (1000 * 60 * 60 * 24)
-    );
-
-    let level: EscalationLevel = EscalationLevel.LEVEL_1;
-    if (daysOverdue > 7) {
-      level = EscalationLevel.LEVEL_3;
-    } else if (daysOverdue > 3) {
-      level = EscalationLevel.LEVEL_2;
-    }
-
-    // Find appropriate escalation recipient based on level
-    const escalatedToId = await this.getEscalationRecipient(level, issue);
-
-    await this.prisma.issueEscalation.create({
-      data: {
-        issueId: issue.id,
-        escalatedById: issue.assignedToId || issue.submittedById,
-        escalatedToId,
-        level,
-        reason: `Issue is ${daysOverdue} days overdue. SLA deadline was ${new Date(issue.slaDeadline).toLocaleDateString()}`,
-      },
+  private async sendOverdueNotification(issue: any) {
+    // Notify assigned user and project managers about overdue issue
+    const notificationUsers = [issue.assignedToId, issue.submittedById].filter(Boolean);
+    
+    // Also notify project managers
+    const projectManagers = await this.prisma.user.findMany({
+      where: { role: { name: 'PROJECT_MANAGER' }, isActive: true },
+      select: { id: true },
     });
+    
+    const allUserIds = [...new Set([...notificationUsers, ...projectManagers.map(pm => pm.id)])];
 
-    // Create notification for escalation
-    if (escalatedToId) {
+    for (const userId of allUserIds) {
       await this.prisma.notification.create({
         data: {
-          userId: escalatedToId,
-          title: 'Issue Escalated',
-          message: `Issue ${issue.trackingNumber} has been escalated due to SLA breach`,
-          type: 'ESCALATION',
+          userId,
+          title: 'Issue Overdue',
+          message: `Issue ${issue.trackingNumber} is overdue. SLA deadline was ${new Date(issue.slaDeadline).toLocaleDateString()}`,
+          type: 'SLA_BREACH',
           issueId: issue.id,
         },
       });
     }
-  }
-
-  private async getEscalationRecipient(level: EscalationLevel, issue: any): Promise<string | null> {
-    // Level 1: Project Manager
-    if (level === EscalationLevel.LEVEL_1) {
-      const pm = await this.prisma.user.findFirst({
-        where: { role: { name: 'PROJECT_MANAGER' }, isActive: true },
-        select: { id: true },
-      });
-      return pm?.id || null;
-    }
-
-    // Level 2: System Admin
-    if (level === EscalationLevel.LEVEL_2) {
-      const admin = await this.prisma.user.findFirst({
-        where: { role: { name: 'SYSTEM_ADMIN' }, isActive: true },
-        select: { id: true },
-      });
-      return admin?.id || null;
-    }
-
-    // Level 3: Institution Head
-    if (level === EscalationLevel.LEVEL_3) {
-      const head = await this.prisma.user.findFirst({
-        where: {
-          role: { name: 'INSTITUTION_HEAD' },
-          institutionId: issue.institutionId,
-          isActive: true,
-        },
-        select: { id: true },
-      });
-      return head?.id || null;
-    }
-
-    return null;
   }
 
   private async sendSlaWarning(issue: any) {

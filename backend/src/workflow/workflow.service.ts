@@ -126,202 +126,23 @@ export class WorkflowService {
     return updatedIssue;
   }
 
-  async startInvestigation(issueId: string, userId: string) {
+  async startDevelopment(issueId: string, userId: string) {
     const issue = await this.prisma.issue.findUnique({ where: { id: issueId } });
     if (!issue) throw new NotFoundException('Issue not found');
 
     if (issue.status !== IssueStatus.ASSIGNED) {
-      throw new BadRequestException('Issue must be assigned before investigation can start');
-    }
-
-    const updatedIssue = await this.prisma.issue.update({
-      where: { id: issueId },
-      data: {
-        status: IssueStatus.UNDER_INVESTIGATION,
-        developmentStatus: 'IN_PROGRESS',
-      },
-    });
-
-    // Create investigation record
-    await this.prisma.issueInvestigation.create({
-      data: {
-        issueId,
-        investigatorId: userId,
-        status: 'IN_PROGRESS',
-        startedAt: new Date(),
-      },
-    });
-
-    await this.createStatusHistory(issueId, IssueStatus.ASSIGNED, IssueStatus.UNDER_INVESTIGATION, userId, 'Investigation started');
-
-    return updatedIssue;
-  }
-
-  async completeInvestigation(issueId: string, userId: string, investigationData: any) {
-    const issue = await this.prisma.issue.findUnique({ where: { id: issueId } });
-    if (!issue) throw new NotFoundException('Issue not found');
-
-    if (issue.status !== IssueStatus.UNDER_INVESTIGATION) {
-      throw new BadRequestException('Issue must be under investigation to complete');
-    }
-
-    const updatedIssue = await this.prisma.issue.update({
-      where: { id: issueId },
-      data: {
-        status: IssueStatus.INVESTIGATION_COMPLETED,
-      },
-    });
-
-    // Update investigation record
-    await this.prisma.issueInvestigation.updateMany({
-      where: { issueId, investigatorId: userId },
-      data: {
-        status: 'COMPLETED',
-        rootCause: investigationData.rootCause,
-        findings: investigationData.findings,
-        affectedModules: investigationData.affectedModules,
-        proposedSolution: investigationData.proposedSolution,
-        requiredResources: investigationData.requiredResources,
-        estimatedCompletion: investigationData.estimatedCompletion ? new Date(investigationData.estimatedCompletion) : null,
-        investigationReport: investigationData.investigationReport,
-        evidence: investigationData.evidence,
-        completedAt: new Date(),
-      },
-    });
-
-    await this.createStatusHistory(issueId, IssueStatus.UNDER_INVESTIGATION, IssueStatus.INVESTIGATION_COMPLETED, userId, 'Investigation completed');
-
-    return updatedIssue;
-  }
-
-  async startImplementation(issueId: string, userId: string) {
-    const issue = await this.prisma.issue.findUnique({ where: { id: issueId } });
-    if (!issue) throw new NotFoundException('Issue not found');
-
-    if (issue.status !== IssueStatus.INVESTIGATION_COMPLETED) {
-      throw new BadRequestException('Investigation must be completed before implementation');
+      throw new BadRequestException('Issue must be assigned before development can start');
     }
 
     const updatedIssue = await this.prisma.issue.update({
       where: { id: issueId },
       data: {
         status: IssueStatus.UNDER_IMPLEMENTATION,
+        developmentStatus: 'IN_PROGRESS',
       },
     });
 
-    // Create resolution record
-    await this.prisma.issueResolution.create({
-      data: {
-        issueId,
-        resolvedById: userId,
-        status: 'IN_PROGRESS',
-      },
-    });
-
-    await this.createStatusHistory(issueId, IssueStatus.INVESTIGATION_COMPLETED, IssueStatus.UNDER_IMPLEMENTATION, userId, 'Implementation started');
-
-    return updatedIssue;
-  }
-
-  async completeImplementation(issueId: string, userId: string, implementationData: any) {
-    const issue = await this.prisma.issue.findUnique({ where: { id: issueId } });
-    if (!issue) throw new NotFoundException('Issue not found');
-
-    if (issue.status !== IssueStatus.UNDER_IMPLEMENTATION) {
-      throw new BadRequestException('Issue must be under implementation to complete');
-    }
-
-    const updatedIssue = await this.prisma.issue.update({
-      where: { id: issueId },
-      data: {
-        status: IssueStatus.IMPLEMENTATION_COMPLETED,
-      },
-    });
-
-    // Update resolution record
-    await this.prisma.issueResolution.updateMany({
-      where: { issueId, resolvedById: userId },
-      data: {
-        status: 'COMPLETED',
-        solutionDescription: implementationData.solutionDescription,
-        implementationNotes: implementationData.implementationNotes,
-        implementationDate: implementationData.implementationDate ? new Date(implementationData.implementationDate) : new Date(),
-        releaseReference: implementationData.releaseReference,
-        deploymentNotes: implementationData.deploymentNotes,
-        businessJustification: implementationData.businessJustification,
-        technicalFeasibility: implementationData.technicalFeasibility,
-        estimatedEffort: implementationData.estimatedEffort,
-        dependencies: implementationData.dependencies,
-        risks: implementationData.risks,
-      },
-    });
-
-    await this.createStatusHistory(issueId, IssueStatus.UNDER_IMPLEMENTATION, IssueStatus.IMPLEMENTATION_COMPLETED, userId, 'Implementation completed');
-
-    return updatedIssue;
-  }
-
-  async startTesting(issueId: string, userId: string) {
-    const issue = await this.prisma.issue.findUnique({ where: { id: issueId } });
-    if (!issue) throw new NotFoundException('Issue not found');
-
-    if (issue.status !== IssueStatus.IMPLEMENTATION_COMPLETED) {
-      throw new BadRequestException('Implementation must be completed before testing');
-    }
-
-    const updatedIssue = await this.prisma.issue.update({
-      where: { id: issueId },
-      data: {
-        status: IssueStatus.UNDER_TESTING,
-      },
-    });
-
-    // Create testing record
-    await this.prisma.issueTesting.create({
-      data: {
-        issueId,
-        testedById: userId,
-        status: 'IN_PROGRESS',
-      },
-    });
-
-    await this.createStatusHistory(issueId, IssueStatus.IMPLEMENTATION_COMPLETED, IssueStatus.UNDER_TESTING, userId, 'Testing started');
-
-    return updatedIssue;
-  }
-
-  async completeTesting(issueId: string, userId: string, testingData: any) {
-    const issue = await this.prisma.issue.findUnique({ where: { id: issueId } });
-    if (!issue) throw new NotFoundException('Issue not found');
-
-    if (issue.status !== IssueStatus.UNDER_TESTING) {
-      throw new BadRequestException('Issue must be under testing to complete');
-    }
-
-    const updatedIssue = await this.prisma.issue.update({
-      where: { id: issueId },
-      data: {
-        status: IssueStatus.TESTING_COMPLETED,
-      },
-    });
-
-    // Update testing record
-    await this.prisma.issueTesting.updateMany({
-      where: { issueId, testedById: userId },
-      data: {
-        status: 'COMPLETED',
-        testDate: testingData.testDate ? new Date(testingData.testDate) : new Date(),
-        testCases: testingData.testCases,
-        expectedResult: testingData.expectedResult,
-        actualResult: testingData.actualResult,
-        outcome: testingData.outcome,
-        failureDescription: testingData.failureDescription,
-        testingEvidence: testingData.testingEvidence,
-        remarks: testingData.remarks,
-      },
-    });
-
-    await this.createStatusHistory(issueId, IssueStatus.UNDER_TESTING, IssueStatus.TESTING_COMPLETED, userId, 'Testing completed');
+    await this.createStatusHistory(issueId, IssueStatus.ASSIGNED, IssueStatus.UNDER_IMPLEMENTATION, userId, 'Development started');
 
     return updatedIssue;
   }
@@ -330,8 +151,8 @@ export class WorkflowService {
     const issue = await this.prisma.issue.findUnique({ where: { id: issueId } });
     if (!issue) throw new NotFoundException('Issue not found');
 
-    if (issue.status !== IssueStatus.TESTING_COMPLETED) {
-      throw new BadRequestException('Testing must be completed before verification');
+    if (issue.status !== IssueStatus.UNDER_IMPLEMENTATION) {
+      throw new BadRequestException('Issue must be under implementation before verification');
     }
 
     const updatedIssue = await this.prisma.issue.update({
@@ -341,7 +162,7 @@ export class WorkflowService {
       },
     });
 
-    await this.createStatusHistory(issueId, IssueStatus.TESTING_COMPLETED, IssueStatus.UNDER_VERIFICATION, userId, remarks);
+    await this.createStatusHistory(issueId, IssueStatus.UNDER_IMPLEMENTATION, IssueStatus.UNDER_VERIFICATION, userId, remarks);
 
     return updatedIssue;
   }

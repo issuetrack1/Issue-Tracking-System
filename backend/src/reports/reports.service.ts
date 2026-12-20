@@ -130,7 +130,6 @@ export class ReportsService {
       byModule,
       averageResolutionTime,
       slaCompliance,
-      escalationStats,
     ] = await Promise.all([
       this.prisma.issue.count(),
       this.prisma.issue.groupBy({
@@ -167,10 +166,6 @@ export class ReportsService {
           },
         },
       }),
-      this.prisma.issueEscalation.groupBy({
-        by: ['level'],
-        _count: { id: true },
-      }),
     ]);
 
     return {
@@ -181,7 +176,6 @@ export class ReportsService {
       byInstitution,
       byModule,
       slaCompliance,
-      escalationStats,
     };
   }
 
@@ -208,9 +202,7 @@ export class ReportsService {
           ...where,
           status: {
             in: [
-              IssueStatus.UNDER_INVESTIGATION,
               IssueStatus.UNDER_IMPLEMENTATION,
-              IssueStatus.UNDER_TESTING,
               IssueStatus.UNDER_VERIFICATION,
             ],
           },
