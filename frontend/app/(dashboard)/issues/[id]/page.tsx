@@ -29,6 +29,8 @@ export default function IssueDetailPage() {
   const [isFinishTaskDialogOpen, setIsFinishTaskDialogOpen] = useState(false);
   const [isVerifyDialogOpen, setIsVerifyDialogOpen] = useState(false);
   const [isInstitutionDialogOpen, setIsInstitutionDialogOpen] = useState(false);
+  const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
   const [institutionAction, setInstitutionAction] = useState<'approve' | 'reject'>('approve');
   const [institutionNote, setInstitutionNote] = useState('');
   const [additionalInfo, setAdditionalInfo] = useState('');
@@ -59,10 +61,30 @@ export default function IssueDetailPage() {
     }
   };
 
+  const handleReview = async () => {
+    setIsSubmitting(true);
+    try {
+      await api.post(`/workflow/issues/${issueId}/review`, {});
+      toast({
+        title: 'Success',
+        description: 'Issue moved to under review',
+      });
+      fetchIssue();
+    } catch (error: any) {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to review issue',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleApprove = async () => {
     setIsSubmitting(true);
     try {
-      await api.post(`/issues/${issueId}/approve`);
+      await api.post(`/workflow/issues/${issueId}/approve`, {});
       toast({
         title: 'Success',
         description: 'Issue approved successfully',
@@ -82,11 +104,13 @@ export default function IssueDetailPage() {
   const handleReject = async () => {
     setIsSubmitting(true);
     try {
-      await api.post(`/issues/${issueId}/reject`);
+      await api.post(`/workflow/issues/${issueId}/reject`, { reason: rejectReason || 'Rejected' });
       toast({
         title: 'Success',
         description: 'Issue rejected',
       });
+      setIsRejectDialogOpen(false);
+      setRejectReason('');
       fetchIssue();
     } catch (error: any) {
       toast({
@@ -266,8 +290,8 @@ export default function IssueDetailPage() {
     );
   }
 
-  const canApprove = user?.role === 'INSTITUTION_HEAD' || user?.role === 'PROJECT_MANAGER' || user?.role === 'SYSTEM_ADMIN';
-  const canReject = user?.role === 'INSTITUTION_HEAD' || user?.role === 'PROJECT_MANAGER' || user?.role === 'SYSTEM_ADMIN';
+  const canReview = user?.role === 'SYSTEM_ADMIN' || user?.role === 'PROJECT_MANAGER' || user?.role === 'TRACKING_OFFICER';
+  const canApproveReject = user?.role === 'SYSTEM_ADMIN' || user?.role === 'PROJECT_MANAGER';
 
   return (
     <div className="space-y-6">
@@ -394,7 +418,22 @@ export default function IssueDetailPage() {
               </div>
             )}
 
-            {canApprove && issue.status === 'SUBMITTED' && (
+            {canReview && issue.status === 'SUBMITTED' && (
+              <Button
+                className="w-full"
+                onClick={handleReview}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Clock className="mr-2 h-4 w-4" />
+                )}
+                Start Review
+              </Button>
+            )}
+
+            {canApproveReject && issue.status === 'UNDER_REVIEW' && (
               <div className="space-y-2">
                 <Button
                   className="w-full"
@@ -411,14 +450,10 @@ export default function IssueDetailPage() {
                 <Button
                   variant="destructive"
                   className="w-full"
-                  onClick={handleReject}
+                  onClick={() => setIsRejectDialogOpen(true)}
                   disabled={isSubmitting}
                 >
-                  {isSubmitting ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <XCircle className="mr-2 h-4 w-4" />
-                  )}
+                  <XCircle className="mr-2 h-4 w-4" />
                   Reject Issue
                 </Button>
               </div>
@@ -669,6 +704,45 @@ export default function IssueDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Reject Issue Dialog */}
+      <Dialog open={isRejectDialogOpen} onOpenChange={setIsRejectDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject Issue</DialogTitle>
+            <DialogDescription>
+              Provide a reason for rejecting this issue.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="rejectReason">Reason</Label>
+              <Textarea
+                id="rejectReason"
+                value={rejectReason}
+                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRejectReason(e.target.value)}
+                placeholder="Explain why this issue is rejected..."
+                rows={4}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsRejectDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleReject} disabled={isSubmitting} variant="destructive">
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Rejecting...
+                </>
+              ) : (
+                'Reject Issue'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Institution Approval Dialog */}
       <Dialog open={isInstitutionDialogOpen} onOpenChange={setIsInstitutionDialogOpen}>
