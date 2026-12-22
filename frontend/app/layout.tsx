@@ -6,7 +6,7 @@ import { Providers } from '@/components/providers';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'ICSMIS Issues Tracking System',
+  title: 'Issues Tracking System',
   description: 'Centralized platform for issue submission, tracking, and resolution',
 };
 
