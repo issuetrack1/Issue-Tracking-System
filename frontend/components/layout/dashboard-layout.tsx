@@ -18,6 +18,7 @@ import {
   ClipboardList,
   Monitor,
   BarChart3,
+  User,
 } from 'lucide-react';
 
 const allNavigation = [
@@ -30,6 +31,33 @@ const allNavigation = [
   { name: 'Reports', href: '/reports', icon: FileText, roles: ['SYSTEM_ADMIN', 'COMMISSIONER'] },
   { name: 'Settings', href: '/settings', icon: Settings, roles: ['SYSTEM_ADMIN'] },
 ];
+
+function SidebarProfile({ user }: { user: any }) {
+  if (!user) return null;
+  const initials = `${user.firstName?.[0] || ''}${user.lastName?.[0] || ''}`.toUpperCase();
+  const roleLabel = user.role ? user.role.replace(/_/g, ' ') : '';
+  return (
+    <div className="border-t border-blue-100 p-4">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white">
+          {initials || <User className="h-5 w-5" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-gray-900">
+            {user.firstName} {user.lastName}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+          <p className="truncate text-xs font-medium text-blue-600">{roleLabel}</p>
+        </div>
+      </div>
+      {user.institution?.name && (
+        <p className="mt-2 truncate text-xs text-muted-foreground">
+          {user.institution.name}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -79,6 +107,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
+          <SidebarProfile user={user} />
         </div>
       </div>
 
@@ -112,6 +141,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
+          <SidebarProfile user={user} />
         </div>
       </div>
 
