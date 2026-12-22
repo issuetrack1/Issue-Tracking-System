@@ -118,9 +118,12 @@ export default function IssuesPage() {
       let filteredIssues = response.data.data || [];
       
       // Filter issues based on user role
-      if (user?.role === 'INSTITUTION_USER' || user?.role === 'INSTITUTION_HEAD') {
+      if (user?.role === 'INSTITUTION_USER') {
         // Institution users can only see their own submitted issues
         filteredIssues = filteredIssues.filter((issue: any) => issue.submittedById === user.id);
+      } else if (user?.role === 'INSTITUTION_HEAD') {
+        // Institution heads see all issues from their institution
+        filteredIssues = filteredIssues.filter((issue: any) => issue.institutionId === user.institutionId);
       } else if (user?.role === 'PROJECT_MANAGER') {
         // Project managers can see issues assigned to their systems
         filteredIssues = filteredIssues.filter((issue: any) => issue.projectManagerId === user.id);
@@ -188,6 +191,7 @@ export default function IssuesPage() {
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
       SUBMITTED: 'bg-blue-100 text-blue-800',
+      PENDING_INSTITUTION_APPROVAL: 'bg-amber-100 text-amber-800',
       UNDER_REVIEW: 'bg-yellow-100 text-yellow-800',
       RETURNED: 'bg-orange-100 text-orange-800',
       APPROVED: 'bg-green-100 text-green-800',
@@ -412,6 +416,7 @@ export default function IssuesPage() {
               <SelectContent>
                 <SelectItem value="">All Statuses</SelectItem>
                 <SelectItem value="SUBMITTED">Submitted</SelectItem>
+                <SelectItem value="PENDING_INSTITUTION_APPROVAL">Pending Institution Approval</SelectItem>
                 <SelectItem value="UNDER_REVIEW">Under Review</SelectItem>
                 <SelectItem value="APPROVED">Approved</SelectItem>
                 <SelectItem value="ASSIGNED">Assigned</SelectItem>

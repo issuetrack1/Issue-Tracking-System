@@ -28,6 +28,9 @@ export default function IssueDetailPage() {
   const [isStartTaskDialogOpen, setIsStartTaskDialogOpen] = useState(false);
   const [isFinishTaskDialogOpen, setIsFinishTaskDialogOpen] = useState(false);
   const [isVerifyDialogOpen, setIsVerifyDialogOpen] = useState(false);
+  const [isInstitutionDialogOpen, setIsInstitutionDialogOpen] = useState(false);
+  const [institutionAction, setInstitutionAction] = useState<'approve' | 'reject'>('approve');
+  const [institutionNote, setInstitutionNote] = useState('');
   const [additionalInfo, setAdditionalInfo] = useState('');
   const [taskDetails, setTaskDetails] = useState('');
   const [completionNotes, setCompletionNotes] = useState('');
@@ -89,6 +92,30 @@ export default function IssueDetailPage() {
       toast({
         title: 'Error',
         description: error.response?.data?.message || 'Failed to reject issue',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleInstitutionDecision = async () => {
+    setIsSubmitting(true);
+    try {
+      if (institutionAction === 'approve') {
+        await api.post(`/workflow/issues/${issueId}/institution-approve`, { remarks: institutionNote || undefined });
+        toast({ title: 'Success', description: 'Issue approved and sent for review' });
+      } else {
+        await api.post(`/workflow/issues/${issueId}/institution-reject`, { reason: institutionNote || 'Rejected by institution head' });
+        toast({ title: 'Success', description: 'Issue rejected' });
+      }
+      setIsInstitutionDialogOpen(false);
+      setInstitutionNote('');
+      fetchIssue();
+    } catch (error: any) {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to process issue',
         variant: 'destructive',
       });
     } finally {
@@ -199,6 +226,7 @@ export default function IssueDetailPage() {
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
       SUBMITTED: 'bg-blue-100 text-blue-800',
+      PENDING_INSTITUTION_APPROVAL: 'bg-amber-100 text-amber-800',
       UNDER_REVIEW: 'bg-yellow-100 text-yellow-800',
       RETURNED: 'bg-orange-100 text-orange-800',
       APPROVED: 'bg-green-100 text-green-800',
@@ -343,6 +371,29 @@ export default function IssueDetailPage() {
             <CardTitle>Actions</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {(user?.role === 'INSTITUTION_HEAD' || user?.role === 'SYSTEM_ADMIN') && issue.status === 'PENDING_INSTITUTION_APPROVAL' && (
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">
+                  This issue is waiting for approval from the institution head.
+                </p>
+                <Button
+                  className="w-full"
+                  onClick={() => { setInstitutionAction('approve'); setIsInstitutionDialogOpen(true); }}
+                >
+                  <CheckCircle className="mr-2 h-4 w-4" />
+                  Approve Issue
+                </Button>
+                <Button
+                  variant="destructive"
+                  className="w-full"
+                  onClick={() => { setInstitutionAction('reject'); setIsInstitutionDialogOpen(true); }}
+                >
+                  <XCircle className="mr-2 h-4 w-4" />
+                  Reject Issue
+                </Button>
+              </div>
+            )}
+
             {canApprove && issue.status === 'SUBMITTED' && (
               <div className="space-y-2">
                 <Button
@@ -609,7 +660,7 @@ export default function IssueDetailPage() {
               </Dialog>
             )}
 
-            {issue.status !== 'SUBMITTED' && (
+            {issue.status !== 'SUBMITTED' && issue.status !== 'PENDING_INSTITUTION_APPROVAL' && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Clock className="h-4 w-4" />
                 <span>This issue has already been {issue.status.toLowerCase().replace('_', ' ')}</span>
@@ -618,6 +669,53 @@ export default function IssueDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Institution Approval Dialog */}
+      <Dialog open={isInstitutionDialogOpen} onOpenChange={setIsInstitutionDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{institutionAction === 'approve' ? 'Approve Issue' : 'Reject Issue'}</DialogTitle>
+            <DialogDescription>
+              {institutionAction === 'approve'
+                ? 'Approve this issue so it can proceed to the tracking workflow.'
+                : 'Reject this issue. Please provide a reason.'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="institutionNote">
+                {institutionAction === 'approve' ? 'Remarks (optional)' : 'Reason'}
+              </Label>
+              <Textarea
+                id="institutionNote"
+                value={institutionNote}
+                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setInstitutionNote(e.target.value)}
+                placeholder={institutionAction === 'approve' ? 'Add any remarks...' : 'Explain why this issue is rejected...'}
+                rows={4}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsInstitutionDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleInstitutionDecision}
+              disabled={isSubmitting}
+              variant={institutionAction === 'reject' ? 'destructive' : 'default'}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                institutionAction === 'approve' ? 'Approve' : 'Reject'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -85,6 +85,20 @@ export class WorkflowController {
     return this.workflowService.rejectIssue(id, req.user.id, dto.reason);
   }
 
+  @Post('issues/:id/institution-approve')
+  @Roles('INSTITUTION_HEAD', 'SYSTEM_ADMIN')
+  @ApiOperation({ summary: 'Approve issue as institution head' })
+  institutionApproveIssue(@Param('id') id: string, @Body() dto: ReviewIssueDto, @Request() req) {
+    return this.workflowService.institutionApproveIssue(id, req.user.id, dto.remarks);
+  }
+
+  @Post('issues/:id/institution-reject')
+  @Roles('INSTITUTION_HEAD', 'SYSTEM_ADMIN')
+  @ApiOperation({ summary: 'Reject issue as institution head' })
+  institutionRejectIssue(@Param('id') id: string, @Body() dto: RejectIssueDto, @Request() req) {
+    return this.workflowService.institutionRejectIssue(id, req.user.id, dto.reason);
+  }
+
   @Post('issues/:id/assign')
   @Roles('SYSTEM_ADMIN', 'PROJECT_MANAGER')
   @ApiOperation({ summary: 'Assign issue to Developer Team' })

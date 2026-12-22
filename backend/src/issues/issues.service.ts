@@ -21,6 +21,9 @@ export class IssuesService {
     }
 
     const trackingNumber = await this.generateTrackingNumber();
+    const initialStatus = user.role?.name === 'INSTITUTION_USER'
+      ? IssueStatus.PENDING_INSTITUTION_APPROVAL
+      : IssueStatus.SUBMITTED;
 
     const issue = await this.prisma.issue.create({
       data: {
@@ -35,7 +38,7 @@ export class IssuesService {
         expectedCompletionDate: createIssueDto.expectedCompletionDate ? new Date(createIssueDto.expectedCompletionDate) : null,
         organizationName: createIssueDto.organizationName,
         trackingNumber,
-        status: IssueStatus.SUBMITTED,
+        status: initialStatus,
         developmentStatus: DevelopmentStatus.NOT_STARTED,
         isDraft: false,
         institution: {
@@ -92,7 +95,7 @@ export class IssuesService {
       },
     });
 
-    await this.createStatusHistory(issue.id, null, IssueStatus.SUBMITTED, userId, 'Issue submitted');
+    await this.createStatusHistory(issue.id, null, initialStatus, userId, 'Issue submitted');
     await this.createActivityLog(issue.id, userId, 'ISSUE_CREATED', 'Issue', issue.id, null, issue);
 
     return issue;
@@ -172,10 +175,18 @@ export class IssuesService {
       throw new ForbiddenException('Issue is not a draft');
     }
 
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { role: true },
+    });
+    const initialStatus = user?.role?.name === 'INSTITUTION_USER'
+      ? IssueStatus.PENDING_INSTITUTION_APPROVAL
+      : IssueStatus.SUBMITTED;
+
     const updatedIssue = await this.prisma.issue.update({
       where: { id },
       data: {
-        status: IssueStatus.SUBMITTED,
+        status: initialStatus,
         isDraft: false,
         draftSavedAt: null,
       },
@@ -189,7 +200,7 @@ export class IssuesService {
       },
     });
 
-    await this.createStatusHistory(id, IssueStatus.DRAFT, IssueStatus.SUBMITTED, userId, 'Draft submitted');
+    await this.createStatusHistory(id, IssueStatus.DRAFT, initialStatus, userId, 'Draft submitted');
     await this.createActivityLog(id, userId, 'DRAFT_SUBMITTED', 'Issue', id, issue, updatedIssue);
 
     return updatedIssue;
@@ -227,11 +238,16 @@ export class IssuesService {
       if (query.dateTo) where.createdAt.lte = new Date(query.dateTo);
     }
 
-    if (userRole === 'INSTITUTION_USER' && userId) {
+    if ((userRole === 'INSTITUTION_USER' || userRole === 'INSTITUTION_HEAD') && userId) {
       const user = await this.prisma.user.findUnique({ where: { id: userId } });
       if (user?.institutionId) {
         where.institutionId = user.institutionId;
       }
+    }
+
+    if (userRole && !['INSTITUTION_USER', 'INSTITUTION_HEAD', 'SYSTEM_ADMIN'].includes(userRole)) {
+      where.AND = where.AND || [];
+      where.AND.push({ NOT: { status: IssueStatus.PENDING_INSTITUTION_APPROVAL } });
     }
 
     if (userRole === 'DEVELOPER_TEAM' && userId) {

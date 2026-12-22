@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { IssueStatus, ApprovalDecision, IssuePriority } from '@prisma/client';
 
@@ -91,6 +91,64 @@ export class WorkflowService {
     await this.createApproval(issueId, userId, ApprovalDecision.REJECTED, reason);
 
     return updatedIssue;
+  }
+
+  async institutionApproveIssue(issueId: string, userId: string, remarks?: string) {
+    const issue = await this.prisma.issue.findUnique({ where: { id: issueId } });
+    if (!issue) throw new NotFoundException('Issue not found');
+
+    if (issue.status !== IssueStatus.PENDING_INSTITUTION_APPROVAL) {
+      throw new BadRequestException('Issue is not pending institution approval');
+    }
+
+    await this.assertInstitutionHeadAccess(issue.institutionId, userId);
+
+    const updatedIssue = await this.prisma.issue.update({
+      where: { id: issueId },
+      data: {
+        status: IssueStatus.SUBMITTED,
+      },
+    });
+
+    await this.createStatusHistory(issueId, IssueStatus.PENDING_INSTITUTION_APPROVAL, IssueStatus.SUBMITTED, userId, remarks || 'Approved by institution head');
+    await this.createApproval(issueId, userId, ApprovalDecision.APPROVED, remarks);
+
+    return updatedIssue;
+  }
+
+  async institutionRejectIssue(issueId: string, userId: string, reason: string) {
+    const issue = await this.prisma.issue.findUnique({ where: { id: issueId } });
+    if (!issue) throw new NotFoundException('Issue not found');
+
+    if (issue.status !== IssueStatus.PENDING_INSTITUTION_APPROVAL) {
+      throw new BadRequestException('Issue is not pending institution approval');
+    }
+
+    await this.assertInstitutionHeadAccess(issue.institutionId, userId);
+
+    const updatedIssue = await this.prisma.issue.update({
+      where: { id: issueId },
+      data: {
+        status: IssueStatus.REJECTED,
+      },
+    });
+
+    await this.createStatusHistory(issueId, IssueStatus.PENDING_INSTITUTION_APPROVAL, IssueStatus.REJECTED, userId, reason);
+    await this.createApproval(issueId, userId, ApprovalDecision.REJECTED, reason);
+
+    return updatedIssue;
+  }
+
+  private async assertInstitutionHeadAccess(institutionId: string, userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { role: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.role?.name === 'SYSTEM_ADMIN') return;
+    if (user.role?.name !== 'INSTITUTION_HEAD' || user.institutionId !== institutionId) {
+      throw new ForbiddenException('Only the institution head of this institution can approve its issues');
+    }
   }
 
   async assignIssue(issueId: string, userId: string, assignedToId: string, teamName?: string, deadline?: Date, remarks?: string) {
